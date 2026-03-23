@@ -1,0 +1,467 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AppFood.Views.Controls"
+             x:Class="AppFood.Views.RecipesPage"
+             x:Name="RootPage"
+             Title="Лента"
+             SafeAreaEdges="All"
+             BackgroundColor="#F7F7F5">
+
+    <Grid BackgroundColor="#F7F7F5">
+        <RefreshView x:Name="RecipesRefreshView"
+                     Refreshing="OnRefreshRequested">
+            <CollectionView x:Name="RecipesCollectionView"
+                            Margin="14,10,14,0"
+                            SelectionMode="None">
+                <CollectionView.Header>
+                    <VerticalStackLayout Spacing="16"
+                                         Margin="0,0,0,14">
+                        <Grid ColumnDefinitions="*,56"
+                              ColumnSpacing="10">
+                            <Border Padding="14,0"
+                                    Stroke="#DADDD5"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 28"
+                                    BackgroundColor="#FFFFFF"
+                                    HeightRequest="56">
+                                <Grid ColumnDefinitions="Auto,*"
+                                      ColumnSpacing="10">
+                                    <Label Text="🔍"
+                                           FontSize="31"
+                                           VerticalTextAlignment="Center"
+                                           TextColor="#8E9791" />
+                                    <Entry Grid.Column="1"
+                                           x:Name="SearchEntry"
+                                           Placeholder="Найти продукт"
+                                           BackgroundColor="Transparent"
+                                           TextColor="#2F3633"
+                                           PlaceholderColor="#9AA19C"
+                                           HeightRequest="52"
+                                           TextChanged="OnSearchTextChanged" />
+                                </Grid>
+                            </Border>
+
+                            <Button Grid.Column="1"
+                                    WidthRequest="56"
+                                    HeightRequest="56"
+                                    CornerRadius="28"
+                                    Text="☰"
+                                    FontSize="21"
+                                    BackgroundColor="#F7941D"
+                                    TextColor="#FFFFFF"
+                                    BorderColor="#D9780E"
+                                    BorderWidth="1"
+                                    Clicked="OnSortClicked" />
+                        </Grid>
+
+                        <Label x:Name="PopularTitleLabel"
+                               Text="Популярные рецепты"
+                               FontSize="40"
+                               FontAttributes="Bold"
+                               TextColor="#343B38"
+                               Margin="0,6,0,0" />
+                    </VerticalStackLayout>
+                </CollectionView.Header>
+
+                <CollectionView.ItemsLayout>
+                    <GridItemsLayout x:Name="RecipesGridLayout"
+                                     Orientation="Vertical"
+                                     Span="2"
+                                     VerticalItemSpacing="16"
+                                     HorizontalItemSpacing="12" />
+                </CollectionView.ItemsLayout>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <controls:RecipeCardView OpenCommand="{Binding Source={x:Reference RootPage}, Path=OpenRecipeCommand}"
+                                                 FavoriteCommand="{Binding Source={x:Reference RootPage}, Path=ToggleFavoriteCommand}" />
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout Padding="14,18"
+                                         Spacing="6"
+                                         HorizontalOptions="Center"
+                                         VerticalOptions="Center">
+                        <Label Text="Пока нет рецептов"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               HorizontalTextAlignment="Center"
+                               TextColor="#4B5450" />
+                        <Label x:Name="FeedEmptyLabel"
+                               Text="Сгенерируйте рецепт во вкладке «Генерация»."
+                               FontSize="14"
+                               HorizontalTextAlignment="Center"
+                               TextColor="#7C847F" />
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+            </CollectionView>
+        </RefreshView>
+
+        <Grid x:Name="FeedLoadingOverlay"
+              IsVisible="False"
+              BackgroundColor="#80F7F7F5">
+            <ActivityIndicator IsRunning="True"
+                               Color="#4F7B46"
+                               WidthRequest="52"
+                               HeightRequest="52"
+                               HorizontalOptions="Center"
+                               VerticalOptions="Center" />
+        </Grid>
+
+        <Grid x:Name="FiltersOverlay"
+              IsVisible="False"
+              BackgroundColor="#8A000000"
+              InputTransparent="False">
+            <Border Margin="12"
+                    Padding="14"
+                    VerticalOptions="End"
+                    MaximumWidthRequest="760"
+                    HorizontalOptions="Center"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#E7E7E2"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 22">
+                <ScrollView>
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,44"
+                              ColumnSpacing="8">
+                            <Label Text="Фильтры"
+                                   FontSize="28"
+                                   FontAttributes="Bold"
+                                   TextColor="#2F603B"
+                                   VerticalTextAlignment="Center" />
+                            <Button Grid.Column="1"
+                                    Text="✕"
+                                    WidthRequest="44"
+                                    HeightRequest="44"
+                                    CornerRadius="22"
+                                    BackgroundColor="#F3F4F0"
+                                    BorderColor="#E3E5DF"
+                                    BorderWidth="1"
+                                    TextColor="#59605B"
+                                    Clicked="OnCloseFiltersClicked" />
+                        </Grid>
+
+                        <Border Padding="4"
+                                Stroke="#E7E7E2"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 16"
+                                BackgroundColor="#F8F8F6">
+                            <Grid ColumnDefinitions="*,*"
+                                  ColumnSpacing="6">
+                                <Button x:Name="FilterBasicTabButton"
+                                        Text="Основные параметры"
+                                        HeightRequest="44"
+                                        CornerRadius="14"
+                                        BackgroundColor="#78A95A"
+                                        BorderColor="#6C9D50"
+                                        BorderWidth="1"
+                                        TextColor="#FFFFFF"
+                                        Clicked="OnFilterBasicTabClicked" />
+                                <Button Grid.Column="1"
+                                        x:Name="FilterExtraTabButton"
+                                        Text="Доп"
+                                        HeightRequest="44"
+                                        CornerRadius="14"
+                                        BackgroundColor="#FFFFFF"
+                                        BorderColor="#E7E7E2"
+                                        BorderWidth="1"
+                                        TextColor="#585858"
+                                        Clicked="OnFilterExtraTabClicked" />
+                            </Grid>
+                        </Border>
+
+                        <VerticalStackLayout x:Name="BasicFiltersSection"
+                                             Spacing="12">
+                            <Label Text="Тип приёма пищи"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <FlexLayout x:Name="MealTypeFiltersContainer"
+                                        Wrap="Wrap"
+                                        Direction="Row"
+                                        AlignItems="Start"
+                                        JustifyContent="Start" />
+
+                            <Label Text="Тип блюда"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <FlexLayout x:Name="DishTypeFiltersContainer"
+                                        Wrap="Wrap"
+                                        Direction="Row"
+                                        AlignItems="Start"
+                                        JustifyContent="Start" />
+
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="8">
+                                <Label x:Name="FilterCostLabel"
+                                       Text="Стоимость"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#2E3A2F" />
+                                <Label Grid.Column="1"
+                                       x:Name="FilterCostValueLabel"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#2F603B"
+                                       VerticalTextAlignment="Center" />
+                            </Grid>
+                            <Slider x:Name="FilterCostSlider"
+                                    Minimum="1"
+                                    Maximum="1500"
+                                    Value="1500"
+                                    MinimumTrackColor="#F7941D"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#78A95A"
+                                    ValueChanged="OnFilterCostSliderChanged" />
+
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="8">
+                                <Label x:Name="FilterTimeLabel"
+                                       Text="Время приготовления"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#2E3A2F" />
+                                <Label Grid.Column="1"
+                                       x:Name="FilterTimeValueLabel"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#2F603B"
+                                       VerticalTextAlignment="Center" />
+                            </Grid>
+                            <Slider x:Name="FilterTimeSlider"
+                                    Minimum="1"
+                                    Maximum="240"
+                                    Value="240"
+                                    MinimumTrackColor="#F7941D"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#78A95A"
+                                    ValueChanged="OnFilterTimeSliderChanged" />
+
+                            <Label Text="Добавить ингредиент"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Border Padding="12,0"
+                                    Stroke="#E3E3DD"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 14"
+                                    BackgroundColor="#FFFFFF"
+                                    HeightRequest="52">
+                                <Entry x:Name="IncludeIngredientFilterEntry"
+                                       Placeholder="Введите ингредиент"
+                                       BackgroundColor="Transparent"
+                                       HeightRequest="48" />
+                            </Border>
+
+                            <Label Text="Исключить ингредиент"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Border Padding="12,0"
+                                    Stroke="#E3E3DD"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 14"
+                                    BackgroundColor="#FFFFFF"
+                                    HeightRequest="52">
+                                <Entry x:Name="ExcludeIngredientFilterEntry"
+                                       Placeholder="Введите ингредиент, который нужно исключить"
+                                       BackgroundColor="Transparent"
+                                       HeightRequest="48" />
+                            </Border>
+
+                            <Label x:Name="FilterServingsLabel"
+                                   Text="Количество порций: 1"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Border Padding="10"
+                                    Stroke="#E3E3DD"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 14"
+                                    BackgroundColor="#FFFFFF">
+                                <Grid ColumnDefinitions="80,*,80"
+                                      ColumnSpacing="8">
+                                    <Button Text="−"
+                                            BackgroundColor="#FFFFFF"
+                                            BorderColor="#E7E7E2"
+                                            BorderWidth="1"
+                                            TextColor="#F7941D"
+                                            FontSize="30"
+                                            HeightRequest="56"
+                                            CornerRadius="12"
+                                            Clicked="OnFilterServingsMinusClicked" />
+                                    <Label Grid.Column="1"
+                                           x:Name="FilterServingsValueLabel"
+                                           Text="1"
+                                           FontSize="24"
+                                           FontAttributes="Bold"
+                                           TextColor="#F7941D"
+                                           HorizontalTextAlignment="Center"
+                                           VerticalTextAlignment="Center" />
+                                    <Button Grid.Column="2"
+                                            Text="+"
+                                            BackgroundColor="#FFFFFF"
+                                            BorderColor="#E7E7E2"
+                                            BorderWidth="1"
+                                            TextColor="#F7941D"
+                                            FontSize="30"
+                                            HeightRequest="56"
+                                            CornerRadius="12"
+                                            Clicked="OnFilterServingsPlusClicked" />
+                                </Grid>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout x:Name="ExtraFiltersSection"
+                                             IsVisible="False"
+                                             Spacing="12">
+                            <Label x:Name="FilterProteinLabel"
+                                   Text="Белки: от 0 г"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Slider x:Name="FilterProteinSlider"
+                                    Minimum="0"
+                                    Maximum="200"
+                                    Value="0"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnExtraSliderChanged" />
+
+                            <Label x:Name="FilterFatsLabel"
+                                   Text="Жиры: до 150 г"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Slider x:Name="FilterFatsSlider"
+                                    Minimum="0"
+                                    Maximum="150"
+                                    Value="150"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnExtraSliderChanged" />
+
+                            <Label x:Name="FilterCarbsLabel"
+                                   Text="Углеводы: до 300 г"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Slider x:Name="FilterCarbsSlider"
+                                    Minimum="0"
+                                    Maximum="300"
+                                    Value="300"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnExtraSliderChanged" />
+
+                            <Label x:Name="FilterFiberLabel"
+                                   Text="Клетчатка: от 0 г"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Slider x:Name="FilterFiberSlider"
+                                    Minimum="0"
+                                    Maximum="80"
+                                    Value="0"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnExtraSliderChanged" />
+
+                            <Label Text="Тренировка"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Picker x:Name="FilterWorkoutPicker"
+                                    Title="Любая тренировка"
+                                    BackgroundColor="#FFFFFF"
+                                    HeightRequest="52"
+                                    SelectedIndexChanged="OnFilterWorkoutPickerChanged" />
+
+                            <Label Text="Витамины"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Entry x:Name="FilterVitaminsEntry"
+                                   Placeholder="A, C, D"
+                                   HeightRequest="52"
+                                   BackgroundColor="#FFFFFF"
+                                   TextChanged="OnExtraTextFilterChanged" />
+
+                            <Label Text="Макроэлементы"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Entry x:Name="FilterMacroElementsEntry"
+                                   Placeholder="калий, магний"
+                                   HeightRequest="52"
+                                   BackgroundColor="#FFFFFF"
+                                   TextChanged="OnExtraTextFilterChanged" />
+
+                            <Label Text="Микроэлементы"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Entry x:Name="FilterMicroElementsEntry"
+                                   Placeholder="железо, цинк"
+                                   HeightRequest="52"
+                                   BackgroundColor="#FFFFFF"
+                                   TextChanged="OnExtraTextFilterChanged" />
+
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="8">
+                                <Label x:Name="FilterSatietyLabel"
+                                       Text="Индекс насыщения: от 1"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#2E3A2F" />
+                                <Label Grid.Column="1"
+                                       x:Name="FilterSatietyValueLabel"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#2F603B"
+                                       VerticalTextAlignment="Center" />
+                            </Grid>
+                            <Slider x:Name="FilterSatietySlider"
+                                    Minimum="1"
+                                    Maximum="100"
+                                    Value="1"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnExtraSliderChanged" />
+                        </VerticalStackLayout>
+
+                        <Grid ColumnDefinitions="*,*"
+                              ColumnSpacing="10">
+                            <Button Text="Сбросить"
+                                    HeightRequest="50"
+                                    BackgroundColor="#F3F4F0"
+                                    BorderColor="#E3E5DF"
+                                    BorderWidth="1"
+                                    TextColor="#616964"
+                                    CornerRadius="16"
+                                    Clicked="OnResetFiltersClicked" />
+                            <Button Grid.Column="1"
+                                    Text="Применить"
+                                    HeightRequest="50"
+                                    BackgroundColor="#5E9F49"
+                                    BorderColor="#4E8A3E"
+                                    BorderWidth="1"
+                                    TextColor="#FFFFFF"
+                                    CornerRadius="16"
+                                    Clicked="OnApplyFiltersClicked" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

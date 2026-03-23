@@ -1,0 +1,60 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AppFood.Views.ProfileDiseasesPage"
+             Title="Заболевания"
+             SafeAreaEdges="All"
+             BackgroundColor="#F7F7F5">
+
+    <Grid BackgroundColor="#F7F7F5">
+        <ScrollView>
+            <VerticalStackLayout MaximumWidthRequest="860"
+                                 HorizontalOptions="Center"
+                                 Padding="14,10,14,20"
+                                 Spacing="14">
+                <Border Padding="16"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#E7E7E2"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 22">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Заболевания"
+                               FontSize="30"
+                               FontAttributes="Bold"
+                               TextColor="#343B38" />
+                        <Label Text="Укажите ограничения для более точных рецептов"
+                               FontSize="14"
+                               TextColor="#6E756F" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Padding="14"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#E7E7E2"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 20">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="10">
+                            <Entry x:Name="DiseaseEntry"
+                                   Placeholder="добавить заболевание"
+                                   BackgroundColor="#FFFFFF" />
+                            <Button Grid.Column="1"
+                                    Text="Добавить"
+                                    HeightRequest="46"
+                                    BackgroundColor="#5E9F49"
+                                    BorderColor="#4E8A3E"
+                                    BorderWidth="1"
+                                    CornerRadius="14"
+                                    TextColor="#FFFFFF"
+                                    Clicked="OnAddClicked" />
+                        </Grid>
+
+                        <VerticalStackLayout x:Name="DiseasesContainer"
+                                             Spacing="8" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

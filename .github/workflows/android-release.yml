@@ -1,0 +1,92 @@
+name: Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_to_play:
+        description: "Upload AAB to Google Play track"
+        required: false
+        default: false
+        type: boolean
+      play_track:
+        description: "Google Play track (internal, alpha, beta, production)"
+        required: false
+        default: internal
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Restore AppFood
+        run: dotnet restore AppFood/AppFood.csproj --configfile NuGet.Config
+
+      - name: Decode Android keystore
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.ANDROID_KEYSTORE_BASE64 }}")) {
+            throw "Missing ANDROID_KEYSTORE_BASE64 secret."
+          }
+          $bytes = [Convert]::FromBase64String("${{ secrets.ANDROID_KEYSTORE_BASE64 }}")
+          [IO.File]::WriteAllBytes("$pwd/android-signing.keystore", $bytes)
+
+      - name: Build signed APK and AAB
+        shell: pwsh
+        env:
+          APPFOOD_ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android-signing.keystore
+          APPFOOD_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          APPFOOD_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          APPFOOD_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts/android-release.ps1 -BuildApk -BuildAab
+
+      - name: Locate AAB
+        shell: pwsh
+        run: |
+          $aab = Get-ChildItem -Path "artifacts/android/aab" -Recurse -Filter *.aab | Select-Object -First 1
+          if ($null -eq $aab) { throw "AAB not found in artifacts/android/aab." }
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: artifacts/android/**
+
+  publish-play:
+    needs: build-android
+    if: ${{ inputs.publish_to_play == true }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Android artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: android-release
+          path: android-release
+
+      - name: Upload to Google Play
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.companyname.appfood
+          releaseFiles: android-release/**/*.aab
+          track: ${{ inputs.play_track }}
+          status: completed

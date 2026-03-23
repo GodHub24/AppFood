@@ -1,0 +1,92 @@
+name: Deploy Selectel Production
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Git branch to deploy"
+        required: true
+        default: "main"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selectel-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify-server:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || 'main' }}
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore ServerFood
+        run: dotnet restore ServerFood/ServerFood.csproj --configfile NuGet.Config
+
+      - name: Restore ServerFood.Tests
+        run: dotnet restore ServerFood.Tests/ServerFood.Tests.csproj --configfile NuGet.Config
+
+      - name: Build ServerFood
+        run: dotnet build ServerFood/ServerFood.csproj -c Release --no-restore
+
+      - name: Run ServerFood tests
+        run: dotnet test ServerFood.Tests/ServerFood.Tests.csproj -c Release --no-restore
+
+      - name: Vulnerability audit
+        run: dotnet list ServerFood/ServerFood.csproj package --vulnerable --include-transitive
+
+  deploy:
+    needs: verify-server
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    env:
+      DEPLOY_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || 'main' }}
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          SELECTEL_REPO_URL: ${{ secrets.SELECTEL_REPO_URL }}
+          DEPLOY_BRANCH: ${{ env.DEPLOY_BRANCH }}
+        with:
+          host: ${{ secrets.SELECTEL_HOST }}
+          username: ${{ secrets.SELECTEL_USER }}
+          key: ${{ secrets.SELECTEL_SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.SELECTEL_HOST_FINGERPRINT }}
+          script_stop: true
+          command_timeout: 30m
+          envs: SELECTEL_REPO_URL,DEPLOY_BRANCH
+          script: |
+            set -euo pipefail
+
+            if [[ ! -d /opt/appfood/.git ]]; then
+              if [[ -z "${SELECTEL_REPO_URL:-}" ]]; then
+                echo "SELECTEL_REPO_URL is required for first deploy."
+                exit 1
+              fi
+
+              sudo mkdir -p /opt
+              sudo chown "$(id -u):$(id -g)" /opt
+              git clone --branch "${DEPLOY_BRANCH}" "${SELECTEL_REPO_URL}" /opt/appfood
+            fi
+
+            cd /opt/appfood
+            git fetch --prune origin "${DEPLOY_BRANCH}"
+            git checkout "${DEPLOY_BRANCH}"
+            git pull --ff-only origin "${DEPLOY_BRANCH}"
+
+            bash deploy/scripts/deploy-prod.sh
+            sudo nginx -t
+            sudo systemctl reload nginx

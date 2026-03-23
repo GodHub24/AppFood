@@ -1,0 +1,56 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AppFood.Views.Controls"
+             x:Class="AppFood.Views.ProfileHistoryPage"
+             x:Name="RootPage"
+             Title="История генераций"
+             SafeAreaEdges="All"
+             BackgroundColor="#F7F7F5">
+
+    <Grid BackgroundColor="#F7F7F5">
+        <ScrollView>
+            <VerticalStackLayout MaximumWidthRequest="920"
+                                 HorizontalOptions="Center"
+                                 Padding="14,10,14,20"
+                                 Spacing="14">
+                <Border Padding="16"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#E7E7E2"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 22">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="История генераций"
+                               FontSize="30"
+                               FontAttributes="Bold"
+                               TextColor="#343B38" />
+                        <Label Text="Ваши рецепты в формате ленты"
+                               FontSize="14"
+                               TextColor="#6E756F" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <CollectionView x:Name="HistoryCollectionView"
+                                SelectionMode="None">
+                    <CollectionView.ItemsLayout>
+                        <GridItemsLayout x:Name="HistoryGridLayout"
+                                         Orientation="Vertical"
+                                         Span="2"
+                                         VerticalItemSpacing="16"
+                                         HorizontalItemSpacing="12" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.EmptyView>
+                        <Label Text="Пока нет сгенерированных рецептов."
+                               TextColor="#7C847F" />
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <controls:RecipeCardView OpenCommand="{Binding Source={x:Reference RootPage}, Path=OpenRecipeCommand}"
+                                                     FavoriteCommand="{Binding Source={x:Reference RootPage}, Path=ToggleFavoriteCommand}" />
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

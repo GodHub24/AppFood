@@ -1,0 +1,156 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AppFood.Views.RecipeDetailsPage"
+             Title="Рецепт"
+             SafeAreaEdges="All"
+             BackgroundColor="#F5F5F3">
+
+    <Grid BackgroundColor="#F5F5F3">
+        <ScrollView>
+            <VerticalStackLayout Spacing="0">
+                <Grid>
+                    <Border StrokeThickness="0"
+                            HeightRequest="320"
+                            BackgroundColor="#EBEFE4">
+                        <Grid>
+                            <Image x:Name="RecipeImage"
+                                   Aspect="AspectFill"
+                                   HeightRequest="320" />
+
+                            <VerticalStackLayout x:Name="ImageFallback"
+                                                 IsVisible="False"
+                                                 HorizontalOptions="Center"
+                                                 VerticalOptions="Center"
+                                                 Spacing="8">
+                                <Label Text="🍽"
+                                       FontSize="62"
+                                       HorizontalTextAlignment="Center" />
+                                <Label Text="Фото блюда отсутствует"
+                                       FontSize="14"
+                                       TextColor="#6F776F"
+                                       HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+
+                    <Button x:Name="FavoriteButton"
+                            WidthRequest="44"
+                            HeightRequest="44"
+                            CornerRadius="22"
+                            Text="♡"
+                            FontSize="20"
+                            Padding="0"
+                            Margin="0,18,18,0"
+                            HorizontalOptions="End"
+                            VerticalOptions="Start"
+                            BackgroundColor="#FFFFFF"
+                            BorderColor="#E5E8DF"
+                            BorderWidth="1"
+                            TextColor="#B5BDB4"
+                            Clicked="OnFavoriteClicked" />
+                </Grid>
+
+                <Border Padding="18,16,18,24"
+                        Margin="0,-28,0,0"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#E8EBE2"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 32,32,0,0">
+                    <VerticalStackLayout Spacing="14">
+                        <Grid ColumnDefinitions="Auto,*"
+                              ColumnSpacing="10">
+                            <Border WidthRequest="38"
+                                    HeightRequest="38"
+                                    Padding="0"
+                                    StrokeThickness="0"
+                                    BackgroundColor="#EFF2EA"
+                                    StrokeShape="RoundRectangle 19">
+                                <Label x:Name="AuthorAvatarLabel"
+                                       Text="А"
+                                       FontSize="18"
+                                       HorizontalTextAlignment="Center"
+                                       VerticalTextAlignment="Center"
+                                       TextColor="#5F675E" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1"
+                                                 VerticalOptions="Center"
+                                                 Spacing="1">
+                                <Label Text="Автор"
+                                       FontSize="12"
+                                       TextColor="#8A928A" />
+                                <Label x:Name="AuthorLabel"
+                                       FontSize="15"
+                                       TextColor="#414844" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*"
+                              ColumnSpacing="8">
+                            <Label x:Name="TitleLabel"
+                                   FontSize="34"
+                                   FontAttributes="Bold"
+                                   TextColor="#2F3733"
+                                   LineBreakMode="WordWrap" />
+                        </Grid>
+
+                        <Label x:Name="ShortDescriptionLabel"
+                               FontSize="14"
+                               TextColor="#69726C"
+                               IsVisible="False" />
+
+                        <Label x:Name="FullDescriptionLabel"
+                               FontSize="14"
+                               LineHeight="1.35"
+                               TextColor="#434B46"
+                               IsVisible="False" />
+
+                        <Button x:Name="ToggleDescriptionButton"
+                                IsVisible="False"
+                                Text="Больше"
+                                HeightRequest="46"
+                                BackgroundColor="#83AF64"
+                                TextColor="#FFFFFF"
+                                BorderColor="#729B56"
+                                BorderWidth="1"
+                                CornerRadius="16"
+                                Clicked="OnToggleDescriptionClicked" />
+
+                        <VerticalStackLayout x:Name="CharacteristicsSection"
+                                             IsVisible="False"
+                                             Spacing="8">
+                            <Label Text="Характеристики"
+                                   FontSize="24"
+                                   FontAttributes="Bold"
+                                   TextColor="#2F3733" />
+                            <VerticalStackLayout x:Name="CharacteristicsContainer"
+                                                 Spacing="8" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout x:Name="IngredientsSection"
+                                             IsVisible="False"
+                                             Spacing="10">
+                            <Label Text="Ингредиенты"
+                                   FontSize="26"
+                                   FontAttributes="Bold"
+                                   TextColor="#2F3733" />
+                            <VerticalStackLayout x:Name="IngredientsContainer"
+                                                 Spacing="8" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout x:Name="RecipeSection"
+                                             IsVisible="False"
+                                             Spacing="10">
+                            <Label Text="Шаги приготовления"
+                                   FontSize="26"
+                                   FontAttributes="Bold"
+                                   TextColor="#2F3733" />
+                            <VerticalStackLayout x:Name="StepsContainer"
+                                                 Spacing="14" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

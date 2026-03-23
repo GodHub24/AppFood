@@ -1,0 +1,15 @@
+<api>
+  <jcw-types>
+    <type name="MainActivity" package="crc64ea98bb225316f827" application_java_class="android.app.Application" mono_runtime_initialization="mono.MonoPackageManager.LoadApplication (context);" extends_type="crc6488302ad6e9e4df1a.MauiAppCompatActivity" partial_assembly_qualified_name="AppFood.MainActivity, AppFood">
+      <constructors>
+        <constructor name="MainActivity" method="n_.ctor:()V:" jni_signature="()V" managed_parameters="" retval="void" is_dynamically_registered="True" />
+        <constructor name="MainActivity" method="n_.ctor:(I)V:" jni_signature="(I)V" managed_parameters="System.Int32, System.Private.CoreLib" params="int p0" retval="void" is_dynamically_registered="True" super_call="p0" activate_call="p0" />
+      </constructors>
+    </type>
+    <type name="MainApplication" package="crc64ea98bb225316f827" application_java_class="android.app.Application" mono_runtime_initialization="mono.MonoPackageManager.LoadApplication (context);" extends_type="crc6488302ad6e9e4df1a.MauiApplication" is_application="True" partial_assembly_qualified_name="AppFood.MainApplication, AppFood" application_constructor="MainApplication" />
+  </jcw-types>
+  <acw-types partial-assembly-name="AppFood" module-name="AppFood.dll">
+    <type assembly-qualified-name="AppFood.MainActivity, AppFood, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null" compat-jni-name="appfood.MainActivity" java-key="crc64ea98bb225316f827.MainActivity" managed-key="AppFood.MainActivity" partial-assembly-qualified-name="AppFood.MainActivity, AppFood" />
+    <type assembly-qualified-name="AppFood.MainApplication, AppFood, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null" compat-jni-name="appfood.MainApplication" java-key="crc64ea98bb225316f827.MainApplication" managed-key="AppFood.MainApplication" partial-assembly-qualified-name="AppFood.MainApplication, AppFood" />
+  </acw-types>
+</api>

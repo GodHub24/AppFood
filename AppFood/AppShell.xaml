@@ -1,0 +1,50 @@
+﻿<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="AppFood.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:AppFood.Views"
+    FlyoutBehavior="Disabled"
+    Title="AppFood"
+    BackgroundColor="{StaticResource BackgroundBase}"
+    Shell.BackgroundColor="{StaticResource BackgroundBase}"
+    Shell.ForegroundColor="{StaticResource TextPrimary}"
+    Shell.TitleColor="{StaticResource TextPrimary}"
+    Shell.UnselectedColor="{StaticResource TextMuted}"
+    Shell.TabBarBackgroundColor="{StaticResource SurfacePrimary}"
+    Shell.TabBarForegroundColor="{StaticResource AccentLime}"
+    Shell.TabBarUnselectedColor="{StaticResource TextMuted}"
+    Shell.NavBarHasShadow="False">
+
+    <TabBar>
+        <ShellContent
+            Title="Лента"
+            Icon="tab_feed.svg"
+            Route="RecipesPage"
+            ContentTemplate="{DataTemplate views:RecipesPage}" />
+
+        <ShellContent
+            Title="Генерация"
+            Icon="tab_generate.svg"
+            Route="GenerationPage"
+            ContentTemplate="{DataTemplate views:GenerationPage}" />
+
+        <ShellContent
+            Title="Сообщество"
+            Icon="tab_community.svg"
+            Route="CommunityPage"
+            ContentTemplate="{DataTemplate views:CommunityPage}" />
+
+        <ShellContent
+            Title="Холодильник"
+            Icon="tab_catalog.svg"
+            Route="CatalogPage"
+            ContentTemplate="{DataTemplate views:CatalogPage}" />
+
+        <ShellContent
+            Title="Профиль"
+            Icon="tab_profile.svg"
+            Route="ProfilePage"
+            ContentTemplate="{DataTemplate views:ProfilePage}" />
+    </TabBar>
+</Shell>

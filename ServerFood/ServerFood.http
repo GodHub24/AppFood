@@ -1,0 +1,36 @@
+@ServerFood_HostAddress = http://localhost:5032
+
+### Health
+GET {{ServerFood_HostAddress}}/
+Accept: application/json
+
+### Register
+POST {{ServerFood_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Ivan Ivanov",
+  "nickname": "ivan_user",
+  "gender": "Не указывать",
+  "birthDate": "1998-05-10",
+  "phone": "+79990001122",
+  "email": "ivan@example.com",
+  "height": 180,
+  "weight": 78,
+  "goal": "Поддержание формы",
+  "sportActivity": "3-4 тренировки в неделю",
+  "password": "Strong#Password123",
+  "confirmPassword": "Strong#Password123",
+  "receiveAds": false,
+  "diseases": [],
+  "allergens": []
+}
+
+### Sign in
+POST {{ServerFood_HostAddress}}/api/auth/signin
+Content-Type: application/json
+
+{
+  "login": "ivan@example.com",
+  "password": "Strong#Password123"
+}

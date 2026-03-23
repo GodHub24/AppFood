@@ -1,0 +1,452 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AppFood.Views.GenerationPage"
+             Title="Генерация"
+             SafeAreaEdges="All"
+             BackgroundColor="#FFFFFF">
+
+    <Grid BackgroundColor="#FFFFFF">
+        <ScrollView>
+            <VerticalStackLayout Padding="14,12,14,24"
+                                 Spacing="14">
+
+                <Border Padding="6"
+                        Stroke="#E7E7E2"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 28"
+                        BackgroundColor="#F7F7F5">
+                    <Grid ColumnDefinitions="66,*,*"
+                          ColumnSpacing="6">
+                        <Button Text="←"
+                                x:Name="BackButton"
+                                WidthRequest="60"
+                                HeightRequest="54"
+                                CornerRadius="24"
+                                FontSize="30"
+                                BackgroundColor="#F7941D"
+                                BorderColor="#D9780E"
+                                BorderWidth="1"
+                                TextColor="#FFFFFF"
+                                Clicked="OnBackClicked" />
+
+                        <Button Grid.Column="1"
+                                x:Name="BasicTabButton"
+                                Text="Основные параметры"
+                                HeightRequest="54"
+                                CornerRadius="24"
+                                BackgroundColor="#78A95A"
+                                BorderColor="#6C9D50"
+                                BorderWidth="1"
+                                TextColor="#FFFFFF"
+                                FontSize="16"
+                                Clicked="OnBasicTabClicked" />
+
+                        <Button Grid.Column="2"
+                                x:Name="MacroTabButton"
+                                Text="Доп"
+                                HeightRequest="54"
+                                CornerRadius="24"
+                                BackgroundColor="#FFFFFF"
+                                BorderColor="#E7E7E2"
+                                BorderWidth="1"
+                                TextColor="#585858"
+                                FontSize="16"
+                                Clicked="OnMacroTabClicked" />
+                    </Grid>
+                </Border>
+
+                <VerticalStackLayout x:Name="BasicSection"
+                                     Spacing="14">
+                    <Label Text="Основные параметры"
+                           FontSize="46"
+                           FontAttributes="Bold"
+                           TextColor="#2F603B" />
+
+                    <Border Padding="14"
+                            BackgroundColor="#F8F8F6"
+                            Stroke="#E7E7E2"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 20">
+                        <VerticalStackLayout Spacing="14">
+                            <Label Text="Название блюда"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Border Padding="12,0"
+                                    Stroke="#E3E3DD"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 14"
+                                    BackgroundColor="#FFFFFF"
+                                    HeightRequest="56">
+                                <Entry x:Name="DishNameEntry"
+                                       Placeholder="Например: Борщ, Том-ям, Лазанья"
+                                       BackgroundColor="Transparent"
+                                       HeightRequest="52"
+                                       TextColor="#2F3633"
+                                       PlaceholderColor="#8D8D87" />
+                            </Border>
+                            <BoxView HeightRequest="2"
+                                     Color="#F7941D" />
+
+                            <Label Text="Тип приёма пищи"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <FlexLayout x:Name="MealTypeChipsContainer"
+                                        Wrap="Wrap"
+                                        Direction="Row"
+                                        AlignItems="Start"
+                                        JustifyContent="Start" />
+
+                            <Label Text="Тип блюда"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <FlexLayout x:Name="DishTypeChipsContainer"
+                                        Wrap="Wrap"
+                                        Direction="Row"
+                                        AlignItems="Start"
+                                        JustifyContent="Start" />
+
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="8">
+                                <Label x:Name="CostLabel"
+                                       Text="Стоимость"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#2E3A2F" />
+                                <Label Grid.Column="1"
+                                       x:Name="CostValueLabel"
+                                       FontSize="17"
+                                       TextColor="#2F603B"
+                                       VerticalTextAlignment="Center" />
+                            </Grid>
+                            <Slider x:Name="CostSlider"
+                                    Minimum="1"
+                                    Maximum="1500"
+                                    Value="300"
+                                    MinimumTrackColor="#F7941D"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#78A95A"
+                                    ValueChanged="OnCostSliderChanged" />
+
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="8">
+                                <Label x:Name="BasicTimeLabel"
+                                       Text="Время приготовления"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#2E3A2F" />
+                                <Label Grid.Column="1"
+                                       x:Name="BasicTimeValueLabel"
+                                       FontSize="17"
+                                       TextColor="#2F603B"
+                                       VerticalTextAlignment="Center" />
+                            </Grid>
+                            <Slider x:Name="BasicTimeSlider"
+                                    Minimum="1"
+                                    Maximum="240"
+                                    Value="35"
+                                    MinimumTrackColor="#F7941D"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#78A95A"
+                                    ValueChanged="OnBasicTimeSliderChanged" />
+
+                            <Label Text="Добавить ингредиент"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="10">
+                                <Border Padding="12,0"
+                                        Stroke="#E3E3DD"
+                                        StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 14"
+                                        BackgroundColor="#FFFFFF"
+                                        HeightRequest="52">
+                                    <Entry x:Name="AddIngredientEntry"
+                                           Placeholder="Введите ингредиент"
+                                           BackgroundColor="Transparent"
+                                           HeightRequest="48" />
+                                </Border>
+                                <Button Grid.Column="1"
+                                        Text="+ Добавить продукт"
+                                        BackgroundColor="#78A95A"
+                                        BorderColor="#6C9D50"
+                                        BorderWidth="1"
+                                        TextColor="#FFFFFF"
+                                        HeightRequest="52"
+                                        CornerRadius="16"
+                                        Clicked="OnAddIngredientClicked" />
+                            </Grid>
+                            <FlexLayout x:Name="IncludedIngredientsContainer"
+                                        Wrap="Wrap"
+                                        Direction="Row" />
+
+                            <Label Text="Исключить ингредиент"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="10">
+                                <Border Padding="12,0"
+                                        Stroke="#E3E3DD"
+                                        StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 14"
+                                        BackgroundColor="#FFFFFF"
+                                        HeightRequest="52">
+                                    <Entry x:Name="ExcludeIngredientEntry"
+                                           Placeholder="Введите ингредиент, который нужно исключить"
+                                           BackgroundColor="Transparent"
+                                           HeightRequest="48" />
+                                </Border>
+                                <Button Grid.Column="1"
+                                        Text="− Исключить продукт"
+                                        BackgroundColor="#F7941D"
+                                        BorderColor="#D9780E"
+                                        BorderWidth="1"
+                                        TextColor="#FFFFFF"
+                                        HeightRequest="52"
+                                        CornerRadius="16"
+                                        Clicked="OnExcludeIngredientClicked" />
+                            </Grid>
+                            <FlexLayout x:Name="ExcludedIngredientsContainer"
+                                        Wrap="Wrap"
+                                        Direction="Row" />
+
+                            <Label x:Name="ServingsLabel"
+                                   Text="Количество порций: 2"
+                                   FontSize="17"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Border Padding="10"
+                                    Stroke="#E3E3DD"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 14"
+                                    BackgroundColor="#FFFFFF">
+                                <Grid ColumnDefinitions="80,*,80"
+                                      ColumnSpacing="8">
+                                    <Button Text="−"
+                                            BackgroundColor="#FFFFFF"
+                                            BorderColor="#E7E7E2"
+                                            BorderWidth="1"
+                                            TextColor="#F7941D"
+                                            FontSize="30"
+                                            HeightRequest="56"
+                                            CornerRadius="12"
+                                            Clicked="OnServingsMinusClicked" />
+                                    <Label Grid.Column="1"
+                                           x:Name="ServingsValueLabel"
+                                           Text="2"
+                                           FontSize="26"
+                                           FontAttributes="Bold"
+                                           TextColor="#F7941D"
+                                           HorizontalTextAlignment="Center"
+                                           VerticalTextAlignment="Center" />
+                                    <Button Grid.Column="2"
+                                            Text="+"
+                                            BackgroundColor="#FFFFFF"
+                                            BorderColor="#E7E7E2"
+                                            BorderWidth="1"
+                                            TextColor="#F7941D"
+                                            FontSize="30"
+                                            HeightRequest="56"
+                                            CornerRadius="12"
+                                            Clicked="OnServingsPlusClicked" />
+                                </Grid>
+                            </Border>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Button Text="Сгенерировать"
+                            HeightRequest="62"
+                            FontSize="28"
+                            FontAttributes="Bold"
+                            BackgroundColor="#5E9F49"
+                            BorderColor="#4E8A3E"
+                            BorderWidth="1"
+                            TextColor="#FFFFFF"
+                            CornerRadius="22"
+                            Clicked="OnGenerateClicked" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="MacroSection"
+                                     IsVisible="False"
+                                     Spacing="14">
+                    <Label Text="Доп параметры"
+                           FontSize="42"
+                           FontAttributes="Bold"
+                           TextColor="#2F603B" />
+
+                    <Border Padding="14"
+                            BackgroundColor="#F8F8F6"
+                            Stroke="#E7E7E2"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 20">
+                        <VerticalStackLayout Spacing="14">
+                            <Label x:Name="ProteinsLabel"
+                                   Text="Белки: 35 г"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Slider x:Name="ProteinsSlider"
+                                    Minimum="1"
+                                    Maximum="200"
+                                    Value="35"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnMacroSliderChanged" />
+
+                            <Label x:Name="FatsLabel"
+                                   Text="Жиры: 30 г"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Slider x:Name="FatsSlider"
+                                    Minimum="1"
+                                    Maximum="150"
+                                    Value="30"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnMacroSliderChanged" />
+
+                            <Label x:Name="CarbsLabel"
+                                   Text="Углеводы: 80 г"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Slider x:Name="CarbsSlider"
+                                    Minimum="1"
+                                    Maximum="300"
+                                    Value="80"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnMacroSliderChanged" />
+
+                            <Label x:Name="FiberLabel"
+                                   Text="Клетчатка: 18 г"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Slider x:Name="FiberSlider"
+                                    Minimum="1"
+                                    Maximum="80"
+                                    Value="18"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnMacroSliderChanged" />
+
+                            <Label Text="Тренировка"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Picker x:Name="WorkoutPicker"
+                                    BackgroundColor="#FFFFFF"
+                                    HeightRequest="52" />
+
+                            <Label Text="Витамины"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Entry x:Name="VitaminsEntry"
+                                   Placeholder="A, C, D"
+                                   HeightRequest="52"
+                                   BackgroundColor="#FFFFFF" />
+
+                            <Label Text="Макроэлементы"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Entry x:Name="MacroElementsEntry"
+                                   Placeholder="калий, магний"
+                                   HeightRequest="52"
+                                   BackgroundColor="#FFFFFF" />
+
+                            <Label Text="Микроэлементы"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="#2E3A2F" />
+                            <Entry x:Name="MicroElementsEntry"
+                                   Placeholder="железо, цинк"
+                                   HeightRequest="52"
+                                   BackgroundColor="#FFFFFF" />
+
+                            <Grid ColumnDefinitions="*,86"
+                                  ColumnSpacing="10">
+                                <Label x:Name="SatietyLabel"
+                                       Text="Индекс насыщения: 72"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#2E3A2F"
+                                       VerticalTextAlignment="Center" />
+                                <Entry Grid.Column="1"
+                                       x:Name="SatietyEntry"
+                                       Text="72"
+                                       Keyboard="Numeric"
+                                       Completed="OnSatietyEntryCompleted"
+                                       HeightRequest="44"
+                                       HorizontalTextAlignment="Center"
+                                       BackgroundColor="#FFFFFF" />
+                            </Grid>
+                            <Slider x:Name="SatietySlider"
+                                    Minimum="1"
+                                    Maximum="100"
+                                    Value="72"
+                                    MinimumTrackColor="#78A95A"
+                                    MaximumTrackColor="#E7E7E2"
+                                    ThumbColor="#F7941D"
+                                    ValueChanged="OnSatietySliderChanged" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Button Text="Применить настройки"
+                            HeightRequest="62"
+                            FontSize="24"
+                            FontAttributes="Bold"
+                            BackgroundColor="#5E9F49"
+                            BorderColor="#4E8A3E"
+                            BorderWidth="1"
+                            TextColor="#FFFFFF"
+                            CornerRadius="22"
+                            Clicked="OnGenerateClicked" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid x:Name="LoadingOverlay"
+              BackgroundColor="#CCFFFFFF"
+              IsVisible="False"
+              Opacity="0">
+            <Border x:Name="LoadingFrame"
+                    Padding="22"
+                    Stroke="#E6E9DF"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 20"
+                    BackgroundColor="#FFFFFF"
+                    WidthRequest="280"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center">
+                <VerticalStackLayout Spacing="10">
+                    <ActivityIndicator IsRunning="True"
+                                       WidthRequest="46"
+                                       HeightRequest="46"
+                                       Color="#78A95A" />
+                    <Label Text="Подбираем рецепт..."
+                           FontSize="18"
+                           FontAttributes="Bold"
+                           HorizontalTextAlignment="Center"
+                           TextColor="#2E3A2F" />
+                    <Label Text="Пожалуйста, подождите"
+                           FontSize="14"
+                           HorizontalTextAlignment="Center"
+                           TextColor="#707A73" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

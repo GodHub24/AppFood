@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AppFood.Views.Controls"
+             x:Class="AppFood.Views.CommunityPage"
+             x:Name="RootPage"
+             Title="Сообщество"
+             SafeAreaEdges="All"
+             BackgroundColor="#F7F7F5">
+
+    <Grid BackgroundColor="#F7F7F5">
+        <ScrollView>
+            <VerticalStackLayout Padding="14,10,14,18"
+                                 Spacing="14">
+                <Grid ColumnDefinitions="*,Auto"
+                      ColumnSpacing="10">
+                    <VerticalStackLayout Spacing="3">
+                        <Label Text="Сообщество"
+                               FontSize="34"
+                               FontAttributes="Bold"
+                               TextColor="#343B38" />
+                        <Label x:Name="CurrentUserLabel"
+                               FontSize="15"
+                               FontAttributes="Bold"
+                               TextColor="#4F7B46" />
+                    </VerticalStackLayout>
+
+                    <Button Grid.Column="1"
+                            Text="Обновить"
+                            HeightRequest="46"
+                            CornerRadius="16"
+                            BackgroundColor="#F3F4F0"
+                            BorderColor="#E5E7E2"
+                            BorderWidth="1"
+                            TextColor="#5B625E"
+                            Clicked="OnRefreshClicked" />
+                </Grid>
+
+                <Border Padding="4"
+                        Stroke="#E5E7E2"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 18"
+                        BackgroundColor="#FFFFFF">
+                    <Grid ColumnDefinitions="*,*"
+                          ColumnSpacing="6">
+                        <Button x:Name="ShareTabButton"
+                                Text="Поделиться"
+                                HeightRequest="42"
+                                CornerRadius="14"
+                                BackgroundColor="#DDEBCF"
+                                TextColor="#4F7B46"
+                                BorderColor="#C7DAB8"
+                                BorderWidth="1"
+                                Clicked="OnShareTabClicked" />
+                        <Button Grid.Column="1"
+                                x:Name="SentTabButton"
+                                Text="Отправленные"
+                                HeightRequest="42"
+                                CornerRadius="14"
+                                BackgroundColor="#FFFFFF"
+                                TextColor="#66706A"
+                                BorderColor="#E2E4DD"
+                                BorderWidth="1"
+                                Clicked="OnSentTabClicked" />
+                    </Grid>
+                </Border>
+
+                <VerticalStackLayout x:Name="ShareSection"
+                                     Spacing="10">
+                    <Label Text="Выберите рецепт и отправьте в сообщество"
+                           FontSize="20"
+                           FontAttributes="Bold"
+                           TextColor="#343B38" />
+
+                    <CollectionView x:Name="MyRecipesCollectionView"
+                                    SelectionMode="None">
+                        <CollectionView.ItemsLayout>
+                            <GridItemsLayout x:Name="MyRecipesGridLayout"
+                                             Orientation="Vertical"
+                                             Span="2"
+                                             VerticalItemSpacing="16"
+                                             HorizontalItemSpacing="12" />
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.EmptyView>
+                            <Label Text="Сначала сгенерируйте рецепт во вкладке «Генерация»."
+                                   FontSize="14"
+                                   TextColor="#7C847F" />
+                        </CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <controls:RecipeCardView OpenCommand="{Binding Source={x:Reference RootPage}, Path=OpenRecipeCommand}"
+                                                         ShowFavoriteButton="False"
+                                                         ShowSendButton="True"
+                                                         SendButtonText="➤"
+                                                         SendCommand="{Binding Source={x:Reference RootPage}, Path=OpenShareDialogCommand}" />
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="SentSection"
+                                     IsVisible="False"
+                                     Spacing="10">
+                    <Label Text="Опубликованные посты"
+                           FontSize="20"
+                           FontAttributes="Bold"
+                           TextColor="#343B38" />
+
+                    <CollectionView x:Name="SentPostsCollectionView"
+                                    SelectionMode="None">
+                        <CollectionView.ItemsLayout>
+                            <GridItemsLayout x:Name="SentPostsGridLayout"
+                                             Orientation="Vertical"
+                                             Span="2"
+                                             VerticalItemSpacing="16"
+                                             HorizontalItemSpacing="12" />
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.EmptyView>
+                            <Label x:Name="SentEmptyLabel"
+                                   Text="У вас пока нет опубликованных постов."
+                                   FontSize="14"
+                                   TextColor="#7C847F" />
+                        </CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <controls:RecipeCardView OpenCommand="{Binding Source={x:Reference RootPage}, Path=OpenRecipeCommand}"
+                                                         ShowFavoriteButton="False"
+                                                         ShowSendButton="True"
+                                                         SendButtonText="✕"
+                                                         SendCommand="{Binding Source={x:Reference RootPage}, Path=DeletePostCommand}" />
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid x:Name="ShareRecipeOverlay"
+              IsVisible="False"
+              BackgroundColor="#8A000000">
+            <Border Margin="16"
+                    Padding="16"
+                    VerticalOptions="End"
+                    MaximumWidthRequest="620"
+                    HorizontalOptions="Center"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#E7E7E2"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 22">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,44"
+                          ColumnSpacing="8">
+                        <Label Text="Отправить рецепт"
+                               FontSize="26"
+                               FontAttributes="Bold"
+                               TextColor="#2F603B"
+                               VerticalTextAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Text="✕"
+                                WidthRequest="44"
+                                HeightRequest="44"
+                                CornerRadius="22"
+                                BackgroundColor="#F3F4F0"
+                                BorderColor="#E3E5DF"
+                                BorderWidth="1"
+                                TextColor="#59605B"
+                                Clicked="OnCloseShareOverlayClicked" />
+                    </Grid>
+
+                    <Border Padding="12"
+                            BackgroundColor="#F8F8F6"
+                            Stroke="#E7E7E2"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Выбранный рецепт"
+                                   FontSize="13"
+                                   TextColor="#7A827D" />
+                            <Label x:Name="ShareRecipeTitleLabel"
+                                   FontSize="18"
+                                   FontAttributes="Bold"
+                                   TextColor="#2F3633" />
+                            <Label x:Name="ShareRecipeAuthorLabel"
+                                   FontSize="13"
+                                   TextColor="#6A726D" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Button Text="Опубликовать в сообществе"
+                            HeightRequest="52"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            BackgroundColor="#5E9F49"
+                            BorderColor="#4E8A3E"
+                            BorderWidth="1"
+                            TextColor="#FFFFFF"
+                            CornerRadius="16"
+                            Clicked="OnPublishFromOverlayClicked" />
+
+                    <Button Text="Отправить друзьям"
+                            HeightRequest="52"
+                            FontSize="16"
+                            BackgroundColor="#F3F4F0"
+                            BorderColor="#E3E5DF"
+                            BorderWidth="1"
+                            TextColor="#5B625E"
+                            CornerRadius="16"
+                            Clicked="OnShareToFriendsClicked" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="PublishSuccessOverlay"
+              IsVisible="False"
+              BackgroundColor="#8A000000">
+            <Border Margin="18"
+                    Padding="20"
+                    MaximumWidthRequest="520"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#E7E7E2"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 20">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="✅"
+                           FontSize="52"
+                           HorizontalTextAlignment="Center" />
+                    <Label Text="Рецепт опубликован"
+                           FontSize="24"
+                           FontAttributes="Bold"
+                           HorizontalTextAlignment="Center"
+                           TextColor="#2F603B" />
+                    <Label x:Name="PublishSuccessMessageLabel"
+                           FontSize="14"
+                           HorizontalTextAlignment="Center"
+                           TextColor="#6A726D" />
+                    <Grid ColumnDefinitions="*,*"
+                          ColumnSpacing="10">
+                        <Button Text="К отправленным"
+                                HeightRequest="48"
+                                BackgroundColor="#5E9F49"
+                                BorderColor="#4E8A3E"
+                                BorderWidth="1"
+                                TextColor="#FFFFFF"
+                                CornerRadius="14"
+                                Clicked="OnGoToSentClicked" />
+                        <Button Grid.Column="1"
+                                Text="Закрыть"
+                                HeightRequest="48"
+                                BackgroundColor="#F3F4F0"
+                                BorderColor="#E3E5DF"
+                                BorderWidth="1"
+                                TextColor="#5B625E"
+                                CornerRadius="14"
+                                Clicked="OnClosePublishSuccessClicked" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

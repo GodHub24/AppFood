@@ -1,0 +1,87 @@
+name: Security Checks
+
+on:
+  push:
+    branches: [ "main", "master", "codex/**" ]
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  server-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore (ServerFood)
+        run: dotnet restore ServerFood/ServerFood.csproj --configfile NuGet.Config
+
+      - name: Restore (ServerFood.Tests)
+        run: dotnet restore ServerFood.Tests/ServerFood.Tests.csproj --configfile NuGet.Config
+
+      - name: Build (ServerFood)
+        run: dotnet build ServerFood/ServerFood.csproj --configuration Release --no-restore
+
+      - name: Test (ServerFood.Tests)
+        run: dotnet test ServerFood.Tests/ServerFood.Tests.csproj --configuration Release --no-restore
+
+      - name: NuGet Vulnerability Audit
+        run: dotnet list ServerFood/ServerFood.csproj package --vulnerable --include-transitive
+
+      - name: NuGet Outdated Report
+        run: dotnet list ServerFood/ServerFood.csproj package --outdated --include-transitive
+
+  appfood-sca:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Restore (AppFood)
+        run: dotnet restore AppFood/AppFood.csproj --configfile NuGet.Config
+
+      - name: NuGet Vulnerability Audit (AppFood)
+        run: dotnet list AppFood/AppFood.csproj package --vulnerable --include-transitive
+
+      - name: NuGet Outdated Report (AppFood)
+        run: dotnet list AppFood/AppFood.csproj package --outdated --include-transitive
+
+  codeql:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: csharp
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build for CodeQL
+        run: |
+          dotnet restore ServerFood/ServerFood.csproj --configfile NuGet.Config
+          dotnet build ServerFood/ServerFood.csproj --configuration Release --no-restore
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3

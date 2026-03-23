@@ -1,0 +1,202 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AppFood.Views.NewRegisterPage"
+             Title="Регистрация"
+             BackgroundColor="{StaticResource BackgroundBase}">
+
+    <Grid Background="{StaticResource HeroGradientBrush}">
+        <ScrollView>
+            <VerticalStackLayout MaximumWidthRequest="880"
+                                 HorizontalOptions="Center"
+                                 Padding="{StaticResource AdaptiveHeroPadding}"
+                                 Spacing="18">
+
+                <Border Style="{StaticResource GlassCardStyle}"
+                       Padding="22">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="NEW ACCOUNT"
+                               FontSize="12"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource AccentLime}" />
+                        <Label Text="Создайте профиль и персонализируйте AI-рецепты"
+                               Style="{StaticResource HeroTitleStyle}"
+                               FontSize="31" />
+                        <Label Text="Заполните данные один раз. Дальше вход по ФИО и паролю, история генераций и персональные рекомендации."
+                               FontSize="15"
+                               LineHeight="1.35"
+                               TextColor="{StaticResource TextSecondary}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource FloatingCardStyle}"
+                       Padding="22">
+                    <VerticalStackLayout Spacing="16">
+                        <Label Text="Профиль"
+                               Style="{StaticResource SectionTitleStyle}" />
+
+                        <Label Text="Никнейм"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Entry x:Name="NicknameEntry"
+                               Placeholder="chef_ivan" />
+
+                        <Label Text="Пол"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Picker x:Name="GenderPicker" />
+
+                        <Label Text="ФИО"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Entry x:Name="FullNameEntry"
+                               Placeholder="Иванов Иван Иванович" />
+
+                        <Label Text="Дата рождения"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <DatePicker x:Name="BirthDatePicker" />
+
+                        <Label Text="Телефон"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Entry x:Name="PhoneEntry"
+                               Placeholder="+7 999 123-45-67"
+                               Keyboard="Telephone" />
+
+                        <Grid ColumnDefinitions="*,*"
+                              ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="Рост"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource TextSecondary}" />
+                                <Entry x:Name="HeightEntry"
+                                       Placeholder="175"
+                                       Keyboard="Numeric" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1"
+                                                 Spacing="6">
+                                <Label Text="Вес"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource TextSecondary}" />
+                                <Entry x:Name="WeightEntry"
+                                       Placeholder="72"
+                                       Keyboard="Numeric" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Label Text="Почта"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Entry x:Name="EmailEntry"
+                               Placeholder="mail@example.com"
+                               Keyboard="Email" />
+
+                        <Label Text="Цель"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Picker x:Name="GoalPicker" />
+
+                        <Label Text="Занятия спортом"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Picker x:Name="ActivityPicker" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource GlassCardStyle}">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Аллергены"
+                               Style="{StaticResource SectionTitleStyle}"
+                               FontSize="20" />
+
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="10">
+                            <Entry x:Name="AllergenEntry"
+                                   Placeholder="Введите аллерген" />
+                            <Button Grid.Column="1"
+                                    Text="Добавить"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Clicked="OnAddAllergenClicked" />
+                        </Grid>
+
+                        <VerticalStackLayout x:Name="AllergensContainer"
+                                             Spacing="8" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource GlassCardStyle}">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Заболевания"
+                               Style="{StaticResource SectionTitleStyle}"
+                               FontSize="20" />
+
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="10">
+                            <Entry x:Name="DiseaseEntry"
+                                   Placeholder="Введите заболевание" />
+                            <Button Grid.Column="1"
+                                    Text="Добавить"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Clicked="OnAddDiseaseClicked" />
+                        </Grid>
+
+                        <VerticalStackLayout x:Name="DiseasesContainer"
+                                             Spacing="8" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource FloatingCardStyle}"
+                       Padding="22">
+                    <VerticalStackLayout Spacing="14">
+                        <Label Text="Безопасность"
+                               Style="{StaticResource SectionTitleStyle}"
+                               FontSize="20" />
+
+                        <Label Text="Пароль"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Entry x:Name="PasswordEntry"
+                               Placeholder="Введите пароль"
+                               IsPassword="True" />
+
+                        <Label Text="Повторите пароль"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Entry x:Name="ConfirmPasswordEntry"
+                               Placeholder="Повторите пароль"
+                               IsPassword="True" />
+
+                        <Border Style="{StaticResource GlassCardStyle}"
+                               Padding="12">
+                            <HorizontalStackLayout Spacing="10">
+                                <CheckBox x:Name="ReceiveAdsCheckBox" />
+                                <Label VerticalOptions="Center"
+                                       Text="Согласие на получение рекламы"
+                                       TextColor="{StaticResource TextSecondary}" />
+                            </HorizontalStackLayout>
+                        </Border>
+
+                        <Button Text="Продолжить"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Clicked="OnContinueClicked" />
+
+                        <Button Text="Уже есть аккаунт? Войти"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Clicked="OnGoToSignInClicked" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource GlassCardStyle}"
+                       Padding="14">
+                    <Label Text="Никнейм должен быть уникальным: 3–20 символов, буквы, цифры и подчёркивание."
+                           HorizontalTextAlignment="Center"
+                           TextColor="{StaticResource TextSecondary}" />
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>
+
+

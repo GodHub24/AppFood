@@ -1,0 +1,47 @@
+name: appfood
+
+services:
+  appfood-api:
+    build:
+      context: ../..
+      dockerfile: ServerFood/Dockerfile
+    image: appfood/serverfood:prod
+    container_name: appfood-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5032:5032"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      APPFOOD_STORAGE_ROOT: /var/lib/appfood
+      Security__RequireHttps: "true"
+      Security__TrustAllForwardedHeaders: "false"
+      Security__TrustedReverseProxies__0: "${APPFOOD_TRUSTED_PROXY_1:-172.17.0.1}"
+      Security__TrustedReverseProxies__1: "${APPFOOD_TRUSTED_PROXY_2:-172.18.0.1}"
+      Security__TrustedReverseProxies__2: "${APPFOOD_TRUSTED_PROXY_3:-127.0.0.1}"
+      Security__TrustedReverseProxyNetworks__0: "${APPFOOD_TRUSTED_PROXY_NETWORK_1:-}"
+      Secrets__RequireExternalProvider: "true"
+      AllowedHosts: "${APPFOOD_ALLOWED_HOSTS}"
+      Cors__AllowedOrigins__0: "${APPFOOD_CORS_ORIGIN_1}"
+      Cors__AllowedOrigins__1: "${APPFOOD_CORS_ORIGIN_2}"
+      APPFOOD_JWT_KEYRING_JSON_FILE: /run/secrets/appfood_jwt_keyring_json
+      APPFOOD_DB_ENCRYPTION_KEY_FILE: /run/secrets/appfood_db_encryption_key
+      APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS_FILE: "${APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS_FILE:-}"
+      APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS: "${APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS:-}"
+      GIGACHAT_API_KEY_FILE: /run/secrets/gigachat_api_key
+    volumes:
+      - appfood-data:/var/lib/appfood
+    secrets:
+      - appfood_jwt_keyring_json
+      - appfood_db_encryption_key
+      - gigachat_api_key
+
+volumes:
+  appfood-data:
+
+secrets:
+  appfood_jwt_keyring_json:
+    file: ../secrets/appfood_jwt_keyring.json
+  appfood_db_encryption_key:
+    file: ../secrets/appfood_db_encryption_key.txt
+  gigachat_api_key:
+    file: ../secrets/gigachat_api_key.txt

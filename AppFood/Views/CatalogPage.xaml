@@ -1,0 +1,638 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AppFood.Views.CatalogPage"
+             Title="Холодильник"
+             SafeAreaEdges="All"
+             BackgroundColor="#F7F7F5">
+
+    <Grid RowDefinitions="Auto,*"
+          BackgroundColor="#F7F7F5">
+
+        <VerticalStackLayout Grid.Row="0"
+                             Padding="18,14,18,10"
+                             Spacing="12">
+
+            <Grid ColumnDefinitions="Auto,*"
+                  ColumnSpacing="12">
+                <Border WidthRequest="44"
+                        HeightRequest="44"
+                        Padding="0"
+                        StrokeThickness="0"
+                        BackgroundColor="#E7F1DD"
+                        StrokeShape="RoundRectangle 16"
+                        VerticalOptions="Center">
+                    <Label Text="🧊"
+                           FontSize="23"
+                           HorizontalTextAlignment="Center"
+                           VerticalTextAlignment="Center" />
+                </Border>
+
+                <VerticalStackLayout Grid.Column="1"
+                                     Spacing="2"
+                                     VerticalOptions="Center">
+                    <Label Text="Холодильник"
+                           FontSize="32"
+                           FontAttributes="Bold"
+                           TextColor="#2E3A2F" />
+                    <Label Text="Управляйте продуктами и сроками хранения"
+                           FontSize="13"
+                           TextColor="#798178" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*"
+                  ColumnSpacing="10">
+                <Button Text="📷 Анализ по фото"
+                        BackgroundColor="#F3F3F0"
+                        TextColor="#5B625E"
+                        BorderColor="#E5E7E2"
+                        BorderWidth="1"
+                        HeightRequest="54"
+                        CornerRadius="22"
+                        Clicked="OnAnalyzeByPhotoClicked" />
+
+                <Button Grid.Column="1"
+                        Text="＋ Ручное добавление"
+                        BackgroundColor="#E3EED6"
+                        TextColor="#4F7B46"
+                        BorderColor="#CFE1BC"
+                        BorderWidth="1"
+                        HeightRequest="54"
+                        CornerRadius="22"
+                        Clicked="OnManualAddClicked" />
+            </Grid>
+
+            <Border Padding="14,0"
+                    Stroke="#E5E7E2"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 20"
+                    BackgroundColor="#FFFFFF"
+                    HeightRequest="52">
+                <Grid ColumnDefinitions="Auto,*"
+                      ColumnSpacing="10">
+                    <Label Text="🔍"
+                           FontSize="24"
+                           VerticalTextAlignment="Center"
+                           TextColor="#98A09D" />
+                    <Entry Grid.Column="1"
+                           x:Name="SearchEntry"
+                           Placeholder="Найти продукт"
+                           BackgroundColor="Transparent"
+                           TextColor="#323936"
+                           PlaceholderColor="#9CA39D"
+                           HeightRequest="48"
+                           TextChanged="OnSearchTextChanged" />
+                </Grid>
+            </Border>
+
+            <Button x:Name="AddProductButton"
+                    Text="＋ Добавить продукт"
+                    BackgroundColor="#DDEBCF"
+                    TextColor="#4F7B46"
+                    BorderColor="#CFE1BC"
+                    BorderWidth="1"
+                    HeightRequest="58"
+                    CornerRadius="28"
+                    Clicked="OnAddProductButtonClicked" />
+
+            <Border Padding="4"
+                    Stroke="#E5E7E2"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 18"
+                    BackgroundColor="#FFFFFF">
+                <Grid ColumnDefinitions="*,*,*"
+                      ColumnSpacing="6">
+                    <Button x:Name="ModeNoApplyButton"
+                            Text="Не применять"
+                            HeightRequest="42"
+                            CornerRadius="14"
+                            BackgroundColor="#DDEBCF"
+                            TextColor="#4F7B46"
+                            BorderColor="#C7DAB8"
+                            BorderWidth="1"
+                            Clicked="OnFridgeModeClicked"
+                            CommandParameter="Не применять" />
+                    <Button Grid.Column="1"
+                            x:Name="ModeApplyButton"
+                            Text="Применить"
+                            HeightRequest="42"
+                            CornerRadius="14"
+                            BackgroundColor="#FFFFFF"
+                            TextColor="#66706A"
+                            BorderColor="#E2E4DD"
+                            BorderWidth="1"
+                            Clicked="OnFridgeModeClicked"
+                            CommandParameter="Применить" />
+                    <Button Grid.Column="2"
+                            x:Name="ModeMixedButton"
+                            Text="Смешанно"
+                            HeightRequest="42"
+                            CornerRadius="14"
+                            BackgroundColor="#FFFFFF"
+                            TextColor="#66706A"
+                            BorderColor="#E2E4DD"
+                            BorderWidth="1"
+                            Clicked="OnFridgeModeClicked"
+                            CommandParameter="Смешанно" />
+                </Grid>
+            </Border>
+
+            <Border x:Name="AddIngredientCard"
+                    IsVisible="False"
+                    Padding="14"
+                    Stroke="#E7E8E3"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 24"
+                    BackgroundColor="#FFFFFF">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="Auto,*,Auto"
+                          ColumnSpacing="10">
+                        <Border WidthRequest="46"
+                                HeightRequest="46"
+                                StrokeThickness="0"
+                                BackgroundColor="#F2F4EE"
+                                StrokeShape="RoundRectangle 16"
+                                Padding="0">
+                            <Label Text="🥬"
+                                   FontSize="24"
+                                   HorizontalTextAlignment="Center"
+                                   VerticalTextAlignment="Center" />
+                        </Border>
+
+                        <Entry Grid.Column="1"
+                               x:Name="AddNameEntry"
+                               Placeholder="Название продукта"
+                               HeightRequest="48"
+                               BackgroundColor="#FFFFFF"
+                               TextChanged="OnAddNameTextChanged" />
+
+                        <Border Grid.Column="2"
+                                BackgroundColor="#F3F4F0"
+                                Stroke="#E1E3DC"
+                                StrokeShape="RoundRectangle 14"
+                                StrokeThickness="1"
+                                Padding="0">
+                            <Grid ColumnDefinitions="36,52,36"
+                                  HeightRequest="48">
+                                <Button Text="−"
+                                        FontSize="24"
+                                        BackgroundColor="Transparent"
+                                        TextColor="#65706A"
+                                        CornerRadius="0"
+                                        Clicked="OnAddQuantityMinusClicked" />
+                                <Entry Grid.Column="1"
+                                       x:Name="AddQuantityEntry"
+                                       Text="1"
+                                       Keyboard="Numeric"
+                                       FontSize="20"
+                                       HorizontalTextAlignment="Center"
+                                       VerticalTextAlignment="Center"
+                                       BackgroundColor="Transparent"
+                                       Completed="OnAddQuantityEntryCompleted"
+                                       Unfocused="OnAddQuantityEntryUnfocused"
+                                       ReturnType="Done" />
+                                <Button Grid.Column="2"
+                                        Text="+"
+                                        FontSize="23"
+                                        BackgroundColor="Transparent"
+                                        TextColor="#65706A"
+                                        CornerRadius="0"
+                                        Clicked="OnAddQuantityPlusClicked" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,140"
+                          ColumnSpacing="10">
+                        <Label Text="Единица измерения"
+                               VerticalOptions="Center"
+                               FontSize="14"
+                               TextColor="#6B726E" />
+
+                        <Button Grid.Column="1"
+                                x:Name="UnitDropdownButton"
+                                Text="шт. ▾"
+                                HeightRequest="44"
+                                BackgroundColor="#F3F4F0"
+                                TextColor="#445248"
+                                CornerRadius="14"
+                                BorderColor="#E1E3DC"
+                                BorderWidth="1"
+                                Clicked="OnToggleUnitDropdownClicked" />
+                    </Grid>
+
+                    <Border x:Name="UnitDropdownPanel"
+                            IsVisible="False"
+                            Padding="4"
+                            Stroke="#E1E3DC"
+                            StrokeThickness="1"
+                            BackgroundColor="#FFFFFF"
+                            StrokeShape="RoundRectangle 14"
+                            HorizontalOptions="End"
+                            WidthRequest="140">
+                        <VerticalStackLayout Spacing="2">
+                            <Button Text="шт."
+                                    HeightRequest="36"
+                                    BackgroundColor="Transparent"
+                                    TextColor="#475549"
+                                    HorizontalOptions="Fill"
+                                    Clicked="OnUnitOptionClicked"
+                                    CommandParameter="шт." />
+                            <Button Text="г"
+                                    HeightRequest="36"
+                                    BackgroundColor="Transparent"
+                                    TextColor="#475549"
+                                    HorizontalOptions="Fill"
+                                    Clicked="OnUnitOptionClicked"
+                                    CommandParameter="г" />
+                            <Button Text="кг"
+                                    HeightRequest="36"
+                                    BackgroundColor="Transparent"
+                                    TextColor="#475549"
+                                    HorizontalOptions="Fill"
+                                    Clicked="OnUnitOptionClicked"
+                                    CommandParameter="кг" />
+                            <Button Text="мл"
+                                    HeightRequest="36"
+                                    BackgroundColor="Transparent"
+                                    TextColor="#475549"
+                                    HorizontalOptions="Fill"
+                                    Clicked="OnUnitOptionClicked"
+                                    CommandParameter="мл" />
+                            <Button Text="л"
+                                    HeightRequest="36"
+                                    BackgroundColor="Transparent"
+                                    TextColor="#475549"
+                                    HorizontalOptions="Fill"
+                                    Clicked="OnUnitOptionClicked"
+                                    CommandParameter="л" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Label x:Name="AddIngredientErrorLabel"
+                           IsVisible="False"
+                           FontSize="13"
+                           TextColor="#D9780E" />
+
+                    <Grid ColumnDefinitions="*,*"
+                          ColumnSpacing="10">
+                        <Button Text="Отмена"
+                                HeightRequest="48"
+                                BackgroundColor="#F3F4F0"
+                                TextColor="#707877"
+                                BorderColor="#E1E3DC"
+                                BorderWidth="1"
+                                CornerRadius="16"
+                                Clicked="OnCancelAddIngredientClicked" />
+
+                        <Button Grid.Column="1"
+                                x:Name="ConfirmAddIngredientButton"
+                                Text="Добавить"
+                                HeightRequest="48"
+                                BackgroundColor="#8EB170"
+                                TextColor="#FFFFFF"
+                                BorderColor="#7A9D61"
+                                BorderWidth="1"
+                                CornerRadius="16"
+                                IsEnabled="False"
+                                Clicked="OnConfirmAddIngredientClicked" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="8"
+                  Margin="0,2,0,0">
+                <Label Text="Продукты в холодильнике"
+                       FontSize="27"
+                       FontAttributes="Bold"
+                       TextColor="#2F3633" />
+                <Label Grid.Column="1"
+                       x:Name="ProductsCountLabel"
+                       FontSize="15"
+                       TextColor="#7A827D"
+                       VerticalTextAlignment="Center" />
+            </Grid>
+        </VerticalStackLayout>
+
+        <Grid Grid.Row="1"
+              Padding="18,0,18,14">
+            <RefreshView x:Name="ProductsRefreshView"
+                         Refreshing="OnPullToRefresh">
+                <CollectionView x:Name="ProductsCollectionView"
+                                SelectionMode="None">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Vertical"
+                                           ItemSpacing="12" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="12"
+                                    Stroke="#E6E8E2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18"
+                                    BackgroundColor="#FFFFFF">
+                                <Grid ColumnDefinitions="62,*,Auto"
+                                      ColumnSpacing="12">
+                                    <Border WidthRequest="62"
+                                            HeightRequest="62"
+                                            Padding="0"
+                                            StrokeShape="RoundRectangle 14"
+                                            BackgroundColor="#F2F4EE"
+                                            Stroke="#E4E7DF"
+                                            StrokeThickness="1">
+                                        <Grid>
+                                            <Image Source="{Binding Image}"
+                                                   Aspect="AspectFill">
+                                                <Image.Triggers>
+                                                    <DataTrigger TargetType="Image"
+                                                                 Binding="{Binding HasImage}"
+                                                                 Value="False">
+                                                        <Setter Property="IsVisible"
+                                                                Value="False" />
+                                                    </DataTrigger>
+                                                </Image.Triggers>
+                                            </Image>
+                                            <Label Text="🥕"
+                                                   FontSize="30"
+                                                   HorizontalTextAlignment="Center"
+                                                   VerticalTextAlignment="Center"
+                                                   IsVisible="False">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label"
+                                                                 Binding="{Binding HasImage}"
+                                                                 Value="False">
+                                                        <Setter Property="IsVisible"
+                                                                Value="True" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                        </Grid>
+                                    </Border>
+
+                                    <VerticalStackLayout Grid.Column="1"
+                                                         Spacing="4"
+                                                         VerticalOptions="Center">
+                                        <Label Text="{Binding Name}"
+                                               FontSize="23"
+                                               FontAttributes="Bold"
+                                               TextColor="#2D3431"
+                                               LineBreakMode="TailTruncation"
+                                               MaxLines="2" />
+                                        <Label Text="{Binding QuantityLine}"
+                                               FontSize="15"
+                                               TextColor="#727A76" />
+                                        <Border IsVisible="{Binding IsFromPhotoAnalysis}"
+                                                Padding="8,3"
+                                                HorizontalOptions="Start"
+                                                BackgroundColor="#EDF5E6"
+                                                StrokeThickness="0"
+                                                StrokeShape="RoundRectangle 10">
+                                            <Label Text="Добавлено по фото"
+                                                   FontSize="11"
+                                                   TextColor="#5D8251" />
+                                        </Border>
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="2"
+                                                         Spacing="8"
+                                                         HorizontalOptions="End"
+                                                         VerticalOptions="Center">
+                                        <Border Padding="0"
+                                                Stroke="#E1E3DC"
+                                                StrokeThickness="1"
+                                                BackgroundColor="#F3F4F0"
+                                                StrokeShape="RoundRectangle 14">
+                                            <Grid ColumnDefinitions="40,64,40"
+                                                  HeightRequest="42">
+                                                <Button Text="−"
+                                                        FontSize="22"
+                                                        BackgroundColor="Transparent"
+                                                        TextColor="#6A726D"
+                                                        CornerRadius="0"
+                                                        Clicked="OnDecreaseQuantityClicked"
+                                                        CommandParameter="{Binding Id}" />
+                                                <Entry Grid.Column="1"
+                                                       Text="{Binding Quantity, StringFormat='{}{0:0.##}'}"
+                                                       ClassId="{Binding Id}"
+                                                       Keyboard="Numeric"
+                                                       FontSize="18"
+                                                       HorizontalTextAlignment="Center"
+                                                       VerticalTextAlignment="Center"
+                                                       HeightRequest="40"
+                                                       BackgroundColor="Transparent"
+                                                       Completed="OnProductQuantityCompleted"
+                                                       Unfocused="OnProductQuantityUnfocused"
+                                                       ReturnType="Done" />
+                                                <Button Grid.Column="2"
+                                                        Text="+"
+                                                        FontSize="22"
+                                                        BackgroundColor="Transparent"
+                                                        TextColor="#6A726D"
+                                                        CornerRadius="0"
+                                                        Clicked="OnIncreaseQuantityClicked"
+                                                        CommandParameter="{Binding Id}" />
+                                            </Grid>
+                                        </Border>
+
+                                        <Button Text="🗑"
+                                                HeightRequest="40"
+                                                WidthRequest="40"
+                                                CornerRadius="12"
+                                                Padding="0"
+                                                FontSize="18"
+                                                BackgroundColor="#F7941D"
+                                                TextColor="#FFFFFF"
+                                                Clicked="OnDeleteProductClicked"
+                                                CommandParameter="{Binding Id}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </RefreshView>
+
+            <VerticalStackLayout x:Name="LoadingStateView"
+                                 IsVisible="False"
+                                 Spacing="12"
+                                 Padding="0,8,0,0">
+                <Border Stroke="#E6E8E2"
+                        StrokeThickness="1"
+                        BackgroundColor="#FFFFFF"
+                        StrokeShape="RoundRectangle 18">
+                    <Grid ColumnDefinitions="62,*,120"
+                          ColumnSpacing="12"
+                          Padding="12">
+                        <BoxView WidthRequest="62"
+                                 HeightRequest="62"
+                                 CornerRadius="14"
+                                 Color="#EFF1EB" />
+                        <VerticalStackLayout Grid.Column="1"
+                                             Spacing="8"
+                                             VerticalOptions="Center">
+                            <BoxView HeightRequest="16"
+                                     WidthRequest="160"
+                                     CornerRadius="8"
+                                     Color="#EFF1EB" />
+                            <BoxView HeightRequest="14"
+                                     WidthRequest="92"
+                                     CornerRadius="7"
+                                     Color="#EFF1EB" />
+                        </VerticalStackLayout>
+                        <BoxView Grid.Column="2"
+                                 HeightRequest="42"
+                                 WidthRequest="120"
+                                 CornerRadius="14"
+                                 Color="#EFF1EB"
+                                 VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <Border Stroke="#E6E8E2"
+                        StrokeThickness="1"
+                        BackgroundColor="#FFFFFF"
+                        StrokeShape="RoundRectangle 18">
+                    <Grid ColumnDefinitions="62,*,120"
+                          ColumnSpacing="12"
+                          Padding="12">
+                        <BoxView WidthRequest="62"
+                                 HeightRequest="62"
+                                 CornerRadius="14"
+                                 Color="#EFF1EB" />
+                        <VerticalStackLayout Grid.Column="1"
+                                             Spacing="8"
+                                             VerticalOptions="Center">
+                            <BoxView HeightRequest="16"
+                                     WidthRequest="180"
+                                     CornerRadius="8"
+                                     Color="#EFF1EB" />
+                            <BoxView HeightRequest="14"
+                                     WidthRequest="88"
+                                     CornerRadius="7"
+                                     Color="#EFF1EB" />
+                        </VerticalStackLayout>
+                        <BoxView Grid.Column="2"
+                                 HeightRequest="42"
+                                 WidthRequest="120"
+                                 CornerRadius="14"
+                                 Color="#EFF1EB"
+                                 VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <Border Stroke="#E6E8E2"
+                        StrokeThickness="1"
+                        BackgroundColor="#FFFFFF"
+                        StrokeShape="RoundRectangle 18">
+                    <Grid ColumnDefinitions="62,*,120"
+                          ColumnSpacing="12"
+                          Padding="12">
+                        <BoxView WidthRequest="62"
+                                 HeightRequest="62"
+                                 CornerRadius="14"
+                                 Color="#EFF1EB" />
+                        <VerticalStackLayout Grid.Column="1"
+                                             Spacing="8"
+                                             VerticalOptions="Center">
+                            <BoxView HeightRequest="16"
+                                     WidthRequest="152"
+                                     CornerRadius="8"
+                                     Color="#EFF1EB" />
+                            <BoxView HeightRequest="14"
+                                     WidthRequest="97"
+                                     CornerRadius="7"
+                                     Color="#EFF1EB" />
+                        </VerticalStackLayout>
+                        <BoxView Grid.Column="2"
+                                 HeightRequest="42"
+                                 WidthRequest="120"
+                                 CornerRadius="14"
+                                 Color="#EFF1EB"
+                                 VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout x:Name="EmptyStateView"
+                                 IsVisible="False"
+                                 Spacing="10"
+                                 HorizontalOptions="Center"
+                                 VerticalOptions="Center">
+                <Border WidthRequest="72"
+                        HeightRequest="72"
+                        StrokeThickness="0"
+                        BackgroundColor="#E8F0DF"
+                        StrokeShape="RoundRectangle 24"
+                        Padding="0"
+                        HorizontalOptions="Center">
+                    <Label Text="🧺"
+                           FontSize="36"
+                           HorizontalTextAlignment="Center"
+                           VerticalTextAlignment="Center" />
+                </Border>
+
+                <Label x:Name="EmptyTitleLabel"
+                       Text="Холодильник пока пуст"
+                       FontSize="22"
+                       FontAttributes="Bold"
+                       HorizontalTextAlignment="Center"
+                       TextColor="#2F3633" />
+
+                <Label x:Name="EmptyDescriptionLabel"
+                       Text="Добавьте продукты вручную или используйте анализ по фото"
+                       FontSize="14"
+                       HorizontalTextAlignment="Center"
+                       TextColor="#7A827D" />
+
+                <Grid ColumnDefinitions="*,*"
+                      ColumnSpacing="10"
+                      Margin="0,8,0,0">
+                    <Button Text="Добавить продукт"
+                            BackgroundColor="#DDEBCF"
+                            TextColor="#4F7B46"
+                            HeightRequest="46"
+                            CornerRadius="16"
+                            Clicked="OnAddProductButtonClicked" />
+                    <Button Grid.Column="1"
+                            Text="Анализ по фото"
+                            BackgroundColor="#F3F3F0"
+                            TextColor="#5B625E"
+                            HeightRequest="46"
+                            CornerRadius="16"
+                            Clicked="OnAnalyzeByPhotoClicked" />
+                </Grid>
+            </VerticalStackLayout>
+
+            <Border x:Name="ErrorStateView"
+                    IsVisible="False"
+                    Padding="18"
+                    Stroke="#F2CFA8"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 20"
+                    BackgroundColor="#FFF7ED"
+                    HorizontalOptions="Fill"
+                    VerticalOptions="Center">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Не удалось загрузить продукты"
+                           FontSize="20"
+                           FontAttributes="Bold"
+                           TextColor="#A15C16" />
+                    <Label x:Name="ErrorDescriptionLabel"
+                           Text="Проверьте подключение и попробуйте снова"
+                           FontSize="14"
+                           TextColor="#9C6428" />
+                    <Button Text="Повторить"
+                            HeightRequest="46"
+                            BackgroundColor="#F7941D"
+                            TextColor="#FFFFFF"
+                            BorderColor="#D9780E"
+                            BorderWidth="1"
+                            CornerRadius="16"
+                            Clicked="OnRetryLoadClicked" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

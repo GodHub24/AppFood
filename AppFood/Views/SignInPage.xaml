@@ -1,0 +1,69 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AppFood.Views.SignInPage"
+             Title="Вход"
+             BackgroundColor="{StaticResource BackgroundBase}">
+
+    <Grid Background="{StaticResource HeroGradientBrush}">
+        <ScrollView>
+            <VerticalStackLayout MaximumWidthRequest="760"
+                                 HorizontalOptions="Center"
+                                 Padding="{StaticResource AdaptiveHeroPadding}"
+                                 Spacing="18">
+
+                <Border Style="{StaticResource GlassCardStyle}"
+                       Padding="22">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="APPFOOD AI / AUTH"
+                               FontSize="12"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource AccentLime}" />
+                        <Label Text="Войдите в персональное AI-пространство"
+                               Style="{StaticResource HeroTitleStyle}"
+                               FontSize="30" />
+                        <Label Text="Используйте email, никнейм или ФИО и пароль, чтобы открыть генерацию, историю и персональные настройки."
+                               FontSize="15"
+                               LineHeight="1.35"
+                               TextColor="{StaticResource TextSecondary}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource FloatingCardStyle}"
+                       Padding="22">
+                    <VerticalStackLayout Spacing="14">
+                        <Label Text="Email / Никнейм / ФИО"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Entry x:Name="FullNameEntry"
+                               Placeholder="example@mail.com или ivan_user" />
+
+                        <Label Text="Пароль"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Entry x:Name="PasswordEntry"
+                               Placeholder="Введите пароль"
+                               IsPassword="True" />
+
+                        <Button Text="Войти"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Clicked="OnSignInClicked" />
+
+                        <Button Text="Новая регистрация"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Clicked="OnRegisterClicked" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource GlassCardStyle}"
+                       Padding="14">
+                    <Label Text="После удаления приложения можно снова войти по email/никнейму/ФИО и паролю."
+                           HorizontalTextAlignment="Center"
+                           TextColor="{StaticResource TextSecondary}" />
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>
+
+

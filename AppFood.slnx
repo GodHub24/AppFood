@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="AppFood/AppFood.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
+  <Project Path="LoogFoof/LoogFoof.csproj" />
+  <Project Path="ServerFood/ServerFood.csproj" />
+</Solution>

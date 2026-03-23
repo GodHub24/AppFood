@@ -1,0 +1,627 @@
+﻿using AppFood.Factories;
+using AppFood.Models;
+using AppFood.Services;
+
+namespace AppFood.ViewModels
+{
+    public sealed class GenerationViewModel
+    {
+        private static readonly Dictionary<string, string[]> DiseaseRestrictionKeywords = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["гастрит"] = new[] { "жарен", "остр", "перец", "чили", "уксус", "копчен", "алкогол", "кофе", "маринад" },
+            ["язва"] = new[] { "жарен", "остр", "перец", "чили", "уксус", "копчен", "алкогол", "кофе", "маринад" },
+            ["панкреатит"] = new[] { "жирн", "жарен", "копчен", "колбас", "сало", "майонез", "фастфуд", "алкогол" },
+            ["холецистит"] = new[] { "жирн", "жарен", "остр", "копчен", "майонез", "сало" },
+            ["диабет"] = new[] { "сахар", "слад", "мед", "сироп", "варенье", "шоколад", "торт", "пирож", "конфет" },
+            ["целиакия"] = new[] { "глютен", "пшениц", "рожь", "ячмен", "мука", "манк", "макарон" },
+            ["подагра"] = new[] { "печен", "почки", "субпродукт", "сардин", "анчоус", "шпрот", "селедк", "красн мясо" },
+            ["гипертония"] = new[] { "очень сол", "солен", "копчен", "консервы" },
+            ["непереносимость лактозы"] = new[] { "молок", "сливк", "сыр", "творог", "йогурт", "кефир", "сметан", "сливочн" },
+            ["лактазная недостаточность"] = new[] { "молок", "сливк", "сыр", "творог", "йогурт", "кефир", "сметан", "сливочн" }
+        };
+
+        private readonly ApiService _apiService;
+        private readonly IRecipeGenerationRequestFactory _requestFactory;
+
+        private readonly List<string> _vitamins = new();
+        private readonly List<string> _fridgeProducts = new();
+
+        public GenerationViewModel(ApiService apiService, IRecipeGenerationRequestFactory requestFactory)
+        {
+            _apiService = apiService;
+            _requestFactory = requestFactory;
+        }
+
+        public IReadOnlyList<string> MealTypes { get; } = new[] { "Завтрак", "Обед", "Ужин", "Полдник", "Перекус" };
+        public IReadOnlyList<string> WorkoutTypes { get; } = new[] { "Без тренировки", "До тренировки", "Во время тренировки", "После тренировки" };
+        public IReadOnlyList<string> FridgeModes { get; } = new[] { "Не применять", "Применить", "Только из холодильника" };
+
+        public IReadOnlyList<string> Vitamins => _vitamins;
+        public IReadOnlyList<string> FridgeProducts => _fridgeProducts;
+
+        public void LoadState()
+        {
+            _fridgeProducts.Clear();
+            _fridgeProducts.AddRange(AppSession.FridgeProducts);
+        }
+
+        public bool AddVitamin(string value)
+        {
+            string sanitized = value.Trim();
+            if (string.IsNullOrWhiteSpace(sanitized))
+            {
+                return false;
+            }
+
+            if (_vitamins.Any(x => x.Equals(sanitized, StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            _vitamins.Add(sanitized);
+            return true;
+        }
+
+        public bool RemoveVitamin(string value)
+        {
+            return _vitamins.Remove(value);
+        }
+
+        public bool AddFridgeProduct(string value)
+        {
+            string sanitized = value.Trim();
+            if (string.IsNullOrWhiteSpace(sanitized))
+            {
+                return false;
+            }
+
+            if (_fridgeProducts.Any(x => x.Equals(sanitized, StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            _fridgeProducts.Add(sanitized);
+            AppSession.SetFridgeProducts(_fridgeProducts);
+            return true;
+        }
+
+        public bool RemoveFridgeProduct(string value)
+        {
+            bool removed = _fridgeProducts.Remove(value);
+            if (removed)
+            {
+                AppSession.SetFridgeProducts(_fridgeProducts);
+            }
+
+            return removed;
+        }
+
+        public void ClearFridge()
+        {
+            _fridgeProducts.Clear();
+            AppSession.SetFridgeProducts(_fridgeProducts);
+        }
+
+        public async Task<FridgeOperationResult> AnalyzeFridgeAsync(string? selectedPhotoPath, string manualProducts)
+        {
+            ApiResult<FridgeAnalyzeResponse> result = await _apiService.AnalyzeFridgeAsync(selectedPhotoPath, manualProducts);
+            if (!result.Success || result.Data is null)
+            {
+                return FridgeOperationResult.Fail(result.ErrorMessage);
+            }
+
+            _fridgeProducts.Clear();
+            _fridgeProducts.AddRange(result.Data.Products
+                .Select(x => x.Trim())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase));
+            AppSession.SetFridgeProducts(_fridgeProducts);
+
+            return FridgeOperationResult.Ok(result.Data.Message);
+        }
+
+        public async Task<GenerationOperationResult> GenerateRecipeAsync(GenerationFormInput form)
+        {
+            return await GenerateRecipeCoreAsync(form, isAdaptiveRequest: false);
+        }
+
+        public async Task<GenerationOperationResult> GenerateAdaptiveRecipeAsync(GenerationFormInput form)
+        {
+            GenerationFormInput adaptedForm = BuildAdaptedForm(form);
+            GenerationOperationResult result = await GenerateRecipeCoreAsync(adaptedForm, isAdaptiveRequest: true);
+
+            if (!result.Success && IsHealthRestrictionMessage(result.Message))
+            {
+                return GenerationOperationResult.Fail(
+                    "Не удалось безопасно адаптировать рецепт под ваши ограничения. Попробуйте изменить исходные параметры.");
+            }
+
+            return result;
+        }
+
+        public static bool IsHealthRestrictionMessage(string? message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                return false;
+            }
+
+            return message.Contains("аллерген", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("недоступно из-за болезни", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private async Task<GenerationOperationResult> GenerateRecipeCoreAsync(GenerationFormInput form, bool isAdaptiveRequest)
+        {
+            if (AppSession.CurrentUserId <= 0)
+            {
+                return GenerationOperationResult.Fail("Сначала войдите по ФИО и паролю или пройдите регистрацию.");
+            }
+
+            RecipeGenerationRequest request = _requestFactory.Build(
+                AppSession.CurrentUserId,
+                form,
+                _vitamins,
+                _fridgeProducts);
+
+            string? preValidationError = ValidateHealthRestrictionsBeforeGeneration(request);
+            if (!string.IsNullOrWhiteSpace(preValidationError))
+            {
+                return GenerationOperationResult.Fail(preValidationError);
+            }
+
+            string imageQuery = string.IsNullOrWhiteSpace(request.DishName) ? "Домашний рецепт" : request.DishName;
+            Task<ApiResult<RecipeGenerationResponse>> recipeTask = _apiService.GenerateRecipeAsync(request);
+            Task<ApiResult<string>> imageTask = _apiService.GetRecipeImageByGetAsync(imageQuery);
+
+            ApiResult<RecipeGenerationResponse> result = await recipeTask;
+            ApiResult<string> imageResult = await imageTask;
+            string imageByTitle = imageResult.Success && !string.IsNullOrWhiteSpace(imageResult.Data)
+                ? _apiService.NormalizeImageUrl(imageResult.Data)
+                : string.Empty;
+
+            if (!result.Success || result.Data is null)
+            {
+                GeneratedRecipe offline = BuildOfflineRecipeAsync(form, imageByTitle);
+                AppSession.AddGeneratedRecipe(offline);
+
+                string fallbackMessage = isAdaptiveRequest
+                    ? "Сеть недоступна. Показан локально адаптированный рецепт под ваши ограничения."
+                    : "Сервер временно недоступен. Показан локально сгенерированный рецепт.";
+
+                return GenerationOperationResult.Ok(
+                    RecipeCardMapper.FromGeneratedRecipe(offline, _apiService.NormalizeImageUrl),
+                    fallbackMessage);
+            }
+
+            GeneratedRecipe generated = result.Data.Recipe;
+            generated.Title = RecipeCardMapper.Sanitize(generated.Title);
+            generated.AuthorName = RecipeCardMapper.Sanitize(generated.AuthorName);
+            generated.Description = RecipeCardMapper.Sanitize(generated.Description);
+            generated.ImageUrl = !string.IsNullOrWhiteSpace(imageByTitle)
+                ? imageByTitle
+                : _apiService.NormalizeImageUrl(generated.ImageUrl);
+            generated.Vitamins = RecipeCardMapper.Sanitize(generated.Vitamins);
+            generated.MacroElements = RecipeCardMapper.Sanitize(generated.MacroElements);
+            generated.MicroElements = RecipeCardMapper.Sanitize(generated.MicroElements);
+            generated.MealType = RecipeCardMapper.Sanitize(generated.MealType);
+            generated.Workout = RecipeCardMapper.Sanitize(generated.Workout);
+            generated.Ingredients = generated.Ingredients
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .ToList();
+            generated.Steps = generated.Steps
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .ToList();
+
+            string? postValidationError = ValidateHealthRestrictionsAfterGeneration(generated);
+            if (!string.IsNullOrWhiteSpace(postValidationError))
+            {
+                return GenerationOperationResult.Fail(postValidationError);
+            }
+
+            AppSession.AddGeneratedRecipe(generated);
+
+            string successMessage = isAdaptiveRequest
+                ? "Адаптированный рецепт готов. Ограничения по здоровью учтены."
+                : result.Data.Message;
+
+            return GenerationOperationResult.Ok(
+                RecipeCardMapper.FromGeneratedRecipe(generated, _apiService.NormalizeImageUrl),
+                successMessage);
+        }
+
+        private GeneratedRecipe BuildOfflineRecipeAsync(GenerationFormInput form, string imageByTitle)
+        {
+            string title = string.IsNullOrWhiteSpace(form.DishName)
+                ? "Домашний рецепт"
+                : form.DishName.Trim();
+
+            string include = string.IsNullOrWhiteSpace(form.IncludeProducts)
+                ? "базовые продукты"
+                : form.IncludeProducts.Trim();
+            string exclude = string.IsNullOrWhiteSpace(form.ExcludeProducts)
+                ? "без ограничений"
+                : form.ExcludeProducts.Trim();
+
+            List<string> ingredients = new()
+            {
+                $"{include}",
+                "Соль — по вкусу",
+                "Перец — по вкусу",
+                "Растительное масло — 1 ст. л."
+            };
+
+            List<string> steps = new()
+            {
+                "Подготовьте рабочее место и все ингредиенты. Заранее взвесьте и разложите продукты, чтобы готовить без спешки.",
+                "Промойте и нарежьте ингредиенты удобными кусочками. Однотипная нарезка нужна, чтобы продукты прогрелись равномерно.",
+                "Разогрейте сковороду или сотейник на среднем огне, добавьте немного масла и начните обжарку более плотных ингредиентов.",
+                "Добавьте остальные продукты, перемешайте и готовьте до мягкости. При необходимости подливайте немного воды, чтобы блюдо не пересушилось.",
+                "Посолите и приправьте в конце приготовления. Попробуйте и скорректируйте вкус перед подачей.",
+                "Подавайте горячим. При желании добавьте свежую зелень или соус, чтобы усилить вкус и аромат."
+            };
+
+            return new GeneratedRecipe
+            {
+                Title = title,
+                AuthorName = string.IsNullOrWhiteSpace(AppSession.CurrentNickname) ? "AppFood AI" : AppSession.CurrentNickname,
+                Description = $"Режим офлайн. Рецепт составлен с учетом: добавить — {include}; исключить — {exclude}.",
+                ImageUrl = imageByTitle,
+                Price = form.CostBudget,
+                Proteins = Math.Max(1, form.Proteins),
+                Fats = Math.Max(1, form.Fats),
+                Carbs = Math.Max(1, form.Carbs),
+                Fiber = Math.Max(1, form.Fiber),
+                Calories = Math.Max(100, form.Calories),
+                MealType = form.MealType,
+                Portions = Math.Max(1, form.Portions),
+                Vitamins = string.IsNullOrWhiteSpace(form.Vitamins)
+                    ? string.Join(", ", _vitamins)
+                    : form.Vitamins.Trim(),
+                MacroElements = form.MacroMarker,
+                MicroElements = form.MicroMarker,
+                CookingTimeMinutes = Math.Max(1, form.CookingTimeMinutes),
+                SatietyIndex = Math.Max(1, form.SatietyIndex),
+                Workout = form.WorkoutStage,
+                Ingredients = ingredients,
+                Steps = steps
+            };
+        }
+
+        public static RecipeCard ToRecipeCard(GeneratedRecipe recipe)
+        {
+            return RecipeCardMapper.FromGeneratedRecipe(recipe);
+        }
+
+        private static string? ValidateHealthRestrictionsBeforeGeneration(RecipeGenerationRequest request)
+        {
+            List<string> allergies = AppSession.Profile.Allergens
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            List<string> diseases = AppSession.Profile.Diseases
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            List<string> requestedTerms = new();
+            requestedTerms.AddRange(SplitTerms(request.DishName));
+            requestedTerms.AddRange(SplitTerms(request.IncludeProducts));
+            requestedTerms.AddRange(request.FridgeProducts.Select(RecipeCardMapper.Sanitize));
+
+            string? allergyError = FindAllergyError(allergies, requestedTerms);
+            if (!string.IsNullOrWhiteSpace(allergyError))
+            {
+                return allergyError;
+            }
+
+            string? diseaseError = FindDiseaseError(diseases, requestedTerms);
+            if (!string.IsNullOrWhiteSpace(diseaseError))
+            {
+                return diseaseError;
+            }
+
+            return null;
+        }
+
+        private static string? ValidateHealthRestrictionsAfterGeneration(GeneratedRecipe recipe)
+        {
+            List<string> allergies = AppSession.Profile.Allergens
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            List<string> diseases = AppSession.Profile.Diseases
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            List<string> generatedTerms = new();
+            generatedTerms.AddRange(SplitTerms(recipe.Title));
+            generatedTerms.AddRange(recipe.Ingredients.Select(RecipeCardMapper.Sanitize));
+
+            string? allergyError = FindAllergyError(allergies, generatedTerms);
+            if (!string.IsNullOrWhiteSpace(allergyError))
+            {
+                return allergyError;
+            }
+
+            string? diseaseError = FindDiseaseError(diseases, generatedTerms);
+            if (!string.IsNullOrWhiteSpace(diseaseError))
+            {
+                return diseaseError;
+            }
+
+            return null;
+        }
+
+        private static string? FindAllergyError(IEnumerable<string> allergies, IEnumerable<string> sourceTerms)
+        {
+            foreach (string allergy in allergies)
+            {
+                foreach (string term in sourceTerms)
+                {
+                    if (IsRelatedTerm(term, allergy))
+                    {
+                        return $"Ошибка: ингредиент «{term}» нельзя использовать (аллерген: {allergy}).";
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static string? FindDiseaseError(IEnumerable<string> diseases, IEnumerable<string> sourceTerms)
+        {
+            foreach (string disease in diseases)
+            {
+                string? key = ResolveDiseaseKey(disease);
+                if (string.IsNullOrWhiteSpace(key))
+                {
+                    continue;
+                }
+
+                string[] restricted = DiseaseRestrictionKeywords[key];
+                foreach (string term in sourceTerms)
+                {
+                    if (restricted.Any(marker => IsRelatedTerm(term, marker)))
+                    {
+                        return $"Это блюдо вам недоступно из-за болезни «{disease}».";
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static string? ResolveDiseaseKey(string disease)
+        {
+            string normalized = disease.Trim().ToLowerInvariant();
+
+            foreach ((string key, string[] markers) in DiseaseRestrictionKeywords)
+            {
+                if (normalized.Contains(key, StringComparison.Ordinal) ||
+                    markers.Any(marker => normalized.Contains(marker, StringComparison.Ordinal)))
+                {
+                    return key;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool IsRelatedTerm(string source, string marker)
+        {
+            if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(marker))
+            {
+                return false;
+            }
+
+            string src = source.Trim().ToLowerInvariant();
+            string mrk = marker.Trim().ToLowerInvariant();
+            return src.Contains(mrk, StringComparison.Ordinal) || mrk.Contains(src, StringComparison.Ordinal);
+        }
+
+        private GenerationFormInput BuildAdaptedForm(GenerationFormInput form)
+        {
+            List<string> allergies = AppSession.Profile.Allergens
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            List<string> diseases = AppSession.Profile.Diseases
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            List<string> restrictionMarkers = BuildRestrictionMarkers(allergies, diseases);
+            List<string> includeTerms = SplitTerms(form.IncludeProducts)
+                .Where(term => !restrictionMarkers.Any(marker => IsRelatedTerm(term, marker)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            List<string> excludeTerms = SplitTerms(form.ExcludeProducts);
+            excludeTerms.AddRange(restrictionMarkers);
+            excludeTerms = excludeTerms
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            string safeDishName = string.IsNullOrWhiteSpace(form.DishName)
+                ? "Адаптированный домашний рецепт"
+                : RecipeCardMapper.Sanitize(form.DishName);
+
+            if (restrictionMarkers.Any(marker => IsRelatedTerm(safeDishName, marker)))
+            {
+                safeDishName = "Адаптированный домашний рецепт";
+            }
+
+            bool hasRestrictedFridgeProduct = _fridgeProducts.Any(product =>
+                restrictionMarkers.Any(marker => IsRelatedTerm(product, marker)));
+            string adaptiveFridgeMode = hasRestrictedFridgeProduct ? "Не применять" : form.FridgeMode;
+
+            return new GenerationFormInput
+            {
+                DishName = safeDishName,
+                MealType = form.MealType,
+                DishTypes = form.DishTypes
+                    .Select(RecipeCardMapper.Sanitize)
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList(),
+                IncludeProducts = string.Join(", ", includeTerms),
+                ExcludeProducts = string.Join(", ", excludeTerms),
+                CostBudget = form.CostBudget,
+                Calories = form.Calories,
+                Portions = form.Portions,
+                Proteins = form.Proteins,
+                Fats = form.Fats,
+                Carbs = form.Carbs,
+                Fiber = form.Fiber,
+                CookingTimeMinutes = form.CookingTimeMinutes,
+                WorkoutStage = form.WorkoutStage,
+                Vitamins = form.Vitamins,
+                MacroMarker = form.MacroMarker,
+                MicroMarker = form.MicroMarker,
+                PromptInstruction = BuildAdaptivePromptInstruction(
+                    form.PromptInstruction,
+                    allergies,
+                    diseases,
+                    excludeTerms),
+                SatietyIndex = form.SatietyIndex,
+                FridgeMode = adaptiveFridgeMode
+            };
+        }
+
+        private static string BuildAdaptivePromptInstruction(
+            string? basePromptInstruction,
+            IReadOnlyCollection<string> allergies,
+            IReadOnlyCollection<string> diseases,
+            IReadOnlyCollection<string> restrictedTerms)
+        {
+            List<string> parts = new();
+
+            string baseInstruction = RecipeCardMapper.Sanitize(basePromptInstruction ?? string.Empty);
+            if (!string.IsNullOrWhiteSpace(baseInstruction))
+            {
+                parts.Add(baseInstruction);
+            }
+
+            parts.Add("Адаптируй рецепт строго под ограничения здоровья пользователя.");
+
+            if (allergies.Count > 0)
+            {
+                parts.Add($"Аллергены пользователя: {string.Join(", ", allergies)}.");
+            }
+
+            if (diseases.Count > 0)
+            {
+                parts.Add($"Заболевания пользователя: {string.Join(", ", diseases)}.");
+            }
+
+            if (restrictedTerms.Count > 0)
+            {
+                parts.Add($"Строго исключи: {string.Join(", ", restrictedTerms)}.");
+            }
+
+            parts.Add("Подбери безопасные замены и явно перечисли их в ингредиентах и шагах.");
+            return string.Join(" ", parts.Where(part => !string.IsNullOrWhiteSpace(part)));
+        }
+
+        private static List<string> BuildRestrictionMarkers(
+            IReadOnlyCollection<string> allergies,
+            IReadOnlyCollection<string> diseases)
+        {
+            HashSet<string> markers = new(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string allergy in allergies)
+            {
+                string sanitized = RecipeCardMapper.Sanitize(allergy);
+                if (!string.IsNullOrWhiteSpace(sanitized))
+                {
+                    markers.Add(sanitized);
+                }
+            }
+
+            foreach (string disease in diseases)
+            {
+                string sanitizedDisease = RecipeCardMapper.Sanitize(disease);
+                if (!string.IsNullOrWhiteSpace(sanitizedDisease))
+                {
+                    markers.Add(sanitizedDisease);
+                }
+
+                string? key = ResolveDiseaseKey(disease);
+                if (string.IsNullOrWhiteSpace(key))
+                {
+                    continue;
+                }
+
+                markers.Add(key);
+                foreach (string term in DiseaseRestrictionKeywords[key])
+                {
+                    markers.Add(term);
+                }
+            }
+
+            return markers
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .ToList();
+        }
+
+        private static List<string> SplitTerms(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return new List<string>();
+            }
+
+            return raw
+                .Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .ToList();
+        }
+    }
+
+    public sealed class GenerationOperationResult
+    {
+        private GenerationOperationResult(bool success, string message, RecipeCard? recipe)
+        {
+            Success = success;
+            Message = message;
+            Recipe = recipe;
+        }
+
+        public bool Success { get; }
+        public string Message { get; }
+        public RecipeCard? Recipe { get; }
+
+        public static GenerationOperationResult Ok(RecipeCard recipe, string message) => new(true, message, recipe);
+        public static GenerationOperationResult Fail(string message) => new(false, message, null);
+    }
+
+    public sealed class FridgeOperationResult
+    {
+        private FridgeOperationResult(bool success, string message)
+        {
+            Success = success;
+            Message = message;
+        }
+
+        public bool Success { get; }
+        public string Message { get; }
+
+        public static FridgeOperationResult Ok(string message) => new(true, message);
+        public static FridgeOperationResult Fail(string message) => new(false, message);
+    }
+}

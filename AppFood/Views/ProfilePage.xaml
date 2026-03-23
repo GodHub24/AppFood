@@ -1,0 +1,101 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AppFood.Views.ProfilePage"
+             Title="Профиль"
+             SafeAreaEdges="All"
+             BackgroundColor="#F7F7F5">
+
+    <Grid BackgroundColor="#F7F7F5">
+        <ScrollView>
+            <VerticalStackLayout Padding="14,10,14,20"
+                                 Spacing="14"
+                                 MaximumWidthRequest="860"
+                                 HorizontalOptions="Center">
+
+                <Border Padding="16"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#E7E7E2"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 22">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Профиль"
+                               FontSize="34"
+                               FontAttributes="Bold"
+                               TextColor="#343B38" />
+                        <Label x:Name="NicknameLabel"
+                               FontSize="16"
+                               FontAttributes="Bold"
+                               TextColor="#4F7B46" />
+                        <Label Text="Управляйте личными данными, ограничениями и вашими рецептами."
+                               FontSize="14"
+                               TextColor="#6E756F" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Grid ColumnDefinitions="*,*"
+                      ColumnSpacing="10"
+                      RowDefinitions="Auto,Auto,Auto"
+                      RowSpacing="10">
+
+                    <Button Text="👤 Личные данные"
+                            HeightRequest="56"
+                            FontSize="16"
+                            BackgroundColor="#FFFFFF"
+                            BorderColor="#E3E5DF"
+                            BorderWidth="1"
+                            CornerRadius="16"
+                            TextColor="#2F3633"
+                            Clicked="OnPersonalClicked" />
+
+                    <Button Grid.Column="1"
+                            Text="⚠ Аллергены"
+                            HeightRequest="56"
+                            FontSize="16"
+                            BackgroundColor="#FFFFFF"
+                            BorderColor="#E3E5DF"
+                            BorderWidth="1"
+                            CornerRadius="16"
+                            TextColor="#2F3633"
+                            Clicked="OnAllergensClicked" />
+
+                    <Button Grid.Row="1"
+                            Text="🩺 Заболевания"
+                            HeightRequest="56"
+                            FontSize="16"
+                            BackgroundColor="#FFFFFF"
+                            BorderColor="#E3E5DF"
+                            BorderWidth="1"
+                            CornerRadius="16"
+                            TextColor="#2F3633"
+                            Clicked="OnDiseasesClicked" />
+
+                    <Button Grid.Row="1"
+                            Grid.Column="1"
+                            Text="🕘 История генераций"
+                            HeightRequest="56"
+                            FontSize="16"
+                            BackgroundColor="#FFFFFF"
+                            BorderColor="#E3E5DF"
+                            BorderWidth="1"
+                            CornerRadius="16"
+                            TextColor="#2F3633"
+                            Clicked="OnHistoryClicked" />
+
+                    <Button Grid.Row="2"
+                            Grid.ColumnSpan="2"
+                            Text="♥ Избранное"
+                            HeightRequest="56"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            BackgroundColor="#5E9F49"
+                            BorderColor="#4E8A3E"
+                            BorderWidth="1"
+                            CornerRadius="16"
+                            TextColor="#FFFFFF"
+                            Clicked="OnFavoritesClicked" />
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

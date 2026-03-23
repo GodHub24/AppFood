@@ -1,0 +1,100 @@
+﻿<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <Color x:Key="BackgroundBase">#FFF8F2</Color>
+    <Color x:Key="BackgroundElevated">#FFF1E6</Color>
+    <Color x:Key="SurfacePrimary">#FFFFFFFF</Color>
+    <Color x:Key="SurfaceSecondary">#FFFBF6</Color>
+    <Color x:Key="SurfaceGlass">#FFF6EBDD</Color>
+    <Color x:Key="SurfaceOverlay">#CCFFFFFF</Color>
+    <Color x:Key="StrokeSoft">#FFE1D3C3</Color>
+
+    <Color x:Key="TextPrimary">#FF2C2824</Color>
+    <Color x:Key="TextSecondary">#FF6B6259</Color>
+    <Color x:Key="TextMuted">#FF9A9086</Color>
+
+    <Color x:Key="AccentLime">#FF93B95B</Color>
+    <Color x:Key="AccentGreen">#FF4B9B66</Color>
+    <Color x:Key="AccentViolet">#FF8A78C7</Color>
+    <Color x:Key="AccentMagenta">#FFD4708F</Color>
+    <Color x:Key="AccentAmber">#FFF2A24A</Color>
+    <Color x:Key="AccentBlue">#FF5B8FCA</Color>
+
+    <Color x:Key="Danger">#FFE35D5B</Color>
+    <Color x:Key="Success">#FF58B87A</Color>
+
+    <Color x:Key="ButtonPrimaryText">#FFFFFFFF</Color>
+    <Color x:Key="PrimaryButtonBorder">#FF3F8458</Color>
+    <Color x:Key="FavoriteInactive">#FFB08D72</Color>
+    <Color x:Key="FavoriteActive">#FFE06657</Color>
+    <Color x:Key="ImagePlaceholderBackground">#FFF3E6D8</Color>
+
+    <Color x:Key="HeroGradientStart">#FFFFFAF5</Color>
+    <Color x:Key="HeroGradientMid">#FFFDF3E7</Color>
+    <Color x:Key="HeroGradientEnd">#FFF9EFE3</Color>
+
+    <Color x:Key="PrimaryGradientStart">#FF5CAA72</Color>
+    <Color x:Key="PrimaryGradientEnd">#FF8CBD5C</Color>
+
+    <Color x:Key="SecondaryGradientStart">#FF8A78C7</Color>
+    <Color x:Key="SecondaryGradientEnd">#FF5B8FCA</Color>
+
+    <Color x:Key="WarmGradientStart">#FFF4B15C</Color>
+    <Color x:Key="WarmGradientEnd">#FFE78A54</Color>
+
+    <SolidColorBrush x:Key="BackgroundBaseBrush" Color="{StaticResource BackgroundBase}" />
+    <SolidColorBrush x:Key="BackgroundElevatedBrush" Color="{StaticResource BackgroundElevated}" />
+    <SolidColorBrush x:Key="SurfacePrimaryBrush" Color="{StaticResource SurfacePrimary}" />
+    <SolidColorBrush x:Key="SurfaceSecondaryBrush" Color="{StaticResource SurfaceSecondary}" />
+    <SolidColorBrush x:Key="SurfaceGlassBrush" Color="{StaticResource SurfaceGlass}" />
+    <SolidColorBrush x:Key="StrokeSoftBrush" Color="{StaticResource StrokeSoft}" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimary}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondary}" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMuted}" />
+
+    <LinearGradientBrush x:Key="HeroGradientBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="{StaticResource HeroGradientStart}" Offset="0" />
+        <GradientStop Color="{StaticResource HeroGradientMid}" Offset="0.48" />
+        <GradientStop Color="{StaticResource HeroGradientEnd}" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AccentGradientPrimaryBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="{StaticResource PrimaryGradientStart}" Offset="0" />
+        <GradientStop Color="{StaticResource PrimaryGradientEnd}" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AccentGradientSecondaryBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="{StaticResource SecondaryGradientStart}" Offset="0" />
+        <GradientStop Color="{StaticResource SecondaryGradientEnd}" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="WarmAccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="{StaticResource WarmGradientStart}" Offset="0" />
+        <GradientStop Color="{StaticResource WarmGradientEnd}" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="GlassOverlayBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#B2FFFFFF" Offset="0" />
+        <GradientStop Color="#59FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <x:Double x:Key="RadiusXs">12</x:Double>
+    <x:Double x:Key="RadiusSm">16</x:Double>
+    <x:Double x:Key="RadiusMd">22</x:Double>
+    <x:Double x:Key="RadiusLg">30</x:Double>
+    <x:Double x:Key="RadiusXl">38</x:Double>
+
+    <Thickness x:Key="PagePadding">20,20,20,28</Thickness>
+    <OnIdiom x:Key="AdaptivePagePadding" x:TypeArguments="Thickness"
+             Phone="20,20,20,28"
+             Tablet="26,24,26,34"
+             Desktop="32,28,32,40" />
+    <OnIdiom x:Key="AdaptiveHeroPadding" x:TypeArguments="Thickness"
+             Phone="20,24,20,30"
+             Tablet="26,28,26,34"
+             Desktop="34,32,34,42" />
+    <Thickness x:Key="CardPadding">18</Thickness>
+
+</ResourceDictionary>
