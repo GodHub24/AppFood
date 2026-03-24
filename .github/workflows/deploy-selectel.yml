@@ -68,44 +68,22 @@ jobs:
 
   deploy:
     needs: verify-server
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, appfood-prod]
     environment:
       name: production
     env:
       DEPLOY_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || 'main' }}
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.2.0
-        env:
-          SELECTEL_REPO_URL: ${{ secrets.SELECTEL_REPO_URL }}
-          DEPLOY_BRANCH: ${{ env.DEPLOY_BRANCH }}
-        with:
-          host: ${{ secrets.SELECTEL_HOST }}
-          username: ${{ secrets.SELECTEL_USER }}
-          key: ${{ secrets.SELECTEL_SSH_PRIVATE_KEY }}
-          fingerprint: ${{ secrets.SELECTEL_HOST_FINGERPRINT }}
-          script_stop: true
-          command_timeout: 30m
-          envs: SELECTEL_REPO_URL,DEPLOY_BRANCH
-          script: |
-            set -euo pipefail
+      - name: Deploy on self-hosted server
+        shell: bash
+        run: |
+          set -euo pipefail
 
-            if [[ ! -d /opt/appfood/.git ]]; then
-              if [[ -z "${SELECTEL_REPO_URL:-}" ]]; then
-                echo "SELECTEL_REPO_URL is required for first deploy."
-                exit 1
-              fi
+          cd /opt/appfood
+          git fetch --prune origin "${DEPLOY_BRANCH}"
+          git checkout "${DEPLOY_BRANCH}"
+          git pull --ff-only origin "${DEPLOY_BRANCH}"
 
-              sudo mkdir -p /opt
-              sudo chown "$(id -u):$(id -g)" /opt
-              git clone --branch "${DEPLOY_BRANCH}" "${SELECTEL_REPO_URL}" /opt/appfood
-            fi
-
-            cd /opt/appfood
-            git fetch --prune origin "${DEPLOY_BRANCH}"
-            git checkout "${DEPLOY_BRANCH}"
-            git pull --ff-only origin "${DEPLOY_BRANCH}"
-
-            bash deploy/scripts/deploy-prod.sh
-            sudo nginx -t
-            sudo systemctl reload nginx
+          bash deploy/scripts/deploy-prod.sh
+          sudo nginx -t
+          sudo systemctl reload nginx
