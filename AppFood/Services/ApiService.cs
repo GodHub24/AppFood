@@ -428,11 +428,10 @@ namespace AppFood.Services
                 candidates.Add(fromEnv.Trim());
             }
 
-#if !DEBUG
-            // Production fallback for distributed mobile builds.
+            // Production endpoints are always included.
+            // For local development, APPFOOD_API_BASE_URL has higher priority.
             candidates.Add("https://api.delvian.ru/api");
             candidates.Add("https://www.api.delvian.ru/api");
-#endif
 
 #if ANDROID
             candidates.Add("https://10.0.2.2:5032/api");
@@ -442,9 +441,6 @@ namespace AppFood.Services
             candidates.Add("http://10.0.2.2:5032/api");
             candidates.Add("http://localhost:5032/api");
             candidates.Add("http://127.0.0.1:5032/api");
-            // Debug fallback for physical devices outside local dev network.
-            candidates.Add("https://api.delvian.ru/api");
-            candidates.Add("https://www.api.delvian.ru/api");
 #endif
 #else
             candidates.Add("https://localhost:5032/api");
