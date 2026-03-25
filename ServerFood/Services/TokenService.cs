@@ -198,7 +198,8 @@ namespace ServerFood.Services
         private string BuildAccessToken(User user, DateTime expiresAtUtc)
         {
             JwtSigningKeyMaterial keyMaterial = _jwtSigningKeyStore.GetActiveSigningKey();
-            SigningCredentials credentials = new(keyMaterial.Key, SecurityAlgorithms.HmacSha512);
+            string hmacAlgorithm = ResolveHmacAlgorithm(keyMaterial.Key);
+            SigningCredentials credentials = new(keyMaterial.Key, hmacAlgorithm);
 
             Claim[] claims =
             {
@@ -218,6 +219,31 @@ namespace ServerFood.Services
                 signingCredentials: credentials);
 
             return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+
+        private static string ResolveHmacAlgorithm(SymmetricSecurityKey key)
+        {
+            int keySizeBits = key.KeySize;
+
+            // Microsoft.IdentityModel requires strict lower bounds for HMAC key sizes:
+            // HS512: > 512 bits, HS384: > 384 bits, HS256: >= 256 bits.
+            if (keySizeBits > 512)
+            {
+                return SecurityAlgorithms.HmacSha512;
+            }
+
+            if (keySizeBits > 384)
+            {
+                return SecurityAlgorithms.HmacSha384;
+            }
+
+            if (keySizeBits >= 256)
+            {
+                return SecurityAlgorithms.HmacSha256;
+            }
+
+            throw new InvalidOperationException(
+                "JWT signing key is too short. Provide at least 32 bytes (256 bits).");
         }
 
         private static string BuildRefreshToken()

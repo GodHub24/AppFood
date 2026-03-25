@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.Tokens;
 using ServerFood.Data;
+using ServerFood.DTOs;
 using ServerFood.Helpers;
 using ServerFood.Models;
 using ServerFood.Options;
@@ -86,11 +87,38 @@ public sealed class TokenServiceTests
         Assert.InRange(activeSessions, 0, 5);
     }
 
-    private static TokenService CreateTokenService(AppDbContext dbContext)
+    [Fact]
+    public async Task IssueTokens_AllowsMediumLengthSigningKey()
+    {
+        using SqliteConnection connection = new("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using AppDbContext dbContext = new(options, NullLogger<AppDbContext>.Instance);
+        await dbContext.Database.EnsureCreatedAsync();
+
+        User user = CreateUser();
+        dbContext.Users.Add(user);
+        await dbContext.SaveChangesAsync();
+
+        // 56 bytes (448 bits): invalid for HS512, valid for HS384.
+        string mediumKey = new string('k', 56);
+        TokenService tokenService = CreateTokenService(dbContext, mediumKey);
+
+        TokenPayload issued = await tokenService.IssueTokensAsync(user, "203.0.113.50", CancellationToken.None);
+
+        Assert.False(string.IsNullOrWhiteSpace(issued.AccessToken));
+        Assert.False(string.IsNullOrWhiteSpace(issued.RefreshToken));
+    }
+
+    private static TokenService CreateTokenService(AppDbContext dbContext, string? signingKey = null)
     {
         AuthOptions authOptions = new()
         {
-            JwtSigningKey = "test-signing-key-very-long-and-secure-1234567890-abcdefghijklmnopqrstuvwxyz",
+            JwtSigningKey = signingKey ?? "test-signing-key-very-long-and-secure-1234567890-abcdefghijklmnopqrstuvwxyz",
             Issuer = "AppFood.Tests",
             Audience = "AppFood.Tests.Client",
             AccessTokenLifetimeMinutes = 15,
