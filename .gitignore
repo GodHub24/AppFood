@@ -6,3 +6,23 @@ deploy/.env.prod
 artifacts/android/
 *.keystore
 *.jks
+
+# Build artifacts
+**/bin/
+**/obj/
+*.apk
+*.aab
+*.idsig
+*.pdb
+
+# Tooling / IDE
+.vs/
+.vscode/
+.idea/
+
+# Local caches and temp
+.dotnet-home/
+.sandbox-storage/
+.smoke-storage/
+.smoke-storage-release/
+*.log

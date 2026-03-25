@@ -12,9 +12,10 @@ RUN dotnet publish ServerFood/ServerFood.csproj -c Release -o /app/publish --no-
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
-RUN adduser --disabled-password --gecos "" --uid 10001 appfood \
-    && mkdir -p /var/lib/appfood \
-    && chown -R appfood:appfood /var/lib/appfood
+ARG APP_UID=10001
+RUN mkdir -p /var/lib/appfood \
+    && chown -R ${APP_UID}:0 /var/lib/appfood \
+    && chmod -R g=u /var/lib/appfood
 
 COPY --from=build /app/publish ./
 
@@ -23,7 +24,7 @@ ENV ASPNETCORE_URLS=http://0.0.0.0:5032 \
     DOTNET_EnableDiagnostics=0 \
     APPFOOD_STORAGE_ROOT=/var/lib/appfood
 
-USER appfood
+USER ${APP_UID}
 EXPOSE 5032
 VOLUME ["/var/lib/appfood"]
 
