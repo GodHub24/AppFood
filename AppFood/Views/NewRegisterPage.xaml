@@ -178,9 +178,15 @@
                             </HorizontalStackLayout>
                         </Border>
 
-                        <Button Text="Продолжить"
+                        <Button x:Name="ContinueButton"
+                                Text="Продолжить"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Clicked="OnContinueClicked" />
+
+                        <ActivityIndicator x:Name="RegisterBusyIndicator"
+                                           IsVisible="False"
+                                           IsRunning="False"
+                                           HorizontalOptions="Center" />
 
                         <Button Text="Уже есть аккаунт? Войти"
                                 Style="{StaticResource SecondaryButtonStyle}"

@@ -11,6 +11,7 @@ namespace AppFood.Views
 
         private readonly List<string> _diseases = new();
         private readonly List<string> _allergens = new();
+        private bool _isSubmitting;
 
         private static readonly Regex NicknameRegex = new("^[\\p{L}\\p{N}_]{3,20}$", RegexOptions.Compiled);
 
@@ -214,104 +215,129 @@ namespace AppFood.Views
 
         private async void OnContinueClicked(object? sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(NicknameEntry.Text) ||
-                string.IsNullOrWhiteSpace(FullNameEntry.Text) ||
-                string.IsNullOrWhiteSpace(PhoneEntry.Text) ||
-                string.IsNullOrWhiteSpace(EmailEntry.Text) ||
-                string.IsNullOrWhiteSpace(PasswordEntry.Text) ||
-                string.IsNullOrWhiteSpace(ConfirmPasswordEntry.Text))
+            if (_isSubmitting)
             {
-                await DisplayAlertAsync("Проверка", "Заполните никнейм, ФИО, телефон, почту и пароль.", "ОК");
                 return;
             }
 
-            string nickname = NicknameEntry.Text.Trim();
-            if (!NicknameRegex.IsMatch(nickname))
+            try
             {
-                await DisplayAlertAsync("Проверка", "Никнейм: 3-20 символов, только буквы, цифры и _.", "ОК");
-                return;
+                SetRegistrationBusy(true);
+
+                if (string.IsNullOrWhiteSpace(NicknameEntry.Text) ||
+                    string.IsNullOrWhiteSpace(FullNameEntry.Text) ||
+                    string.IsNullOrWhiteSpace(PhoneEntry.Text) ||
+                    string.IsNullOrWhiteSpace(EmailEntry.Text) ||
+                    string.IsNullOrWhiteSpace(PasswordEntry.Text) ||
+                    string.IsNullOrWhiteSpace(ConfirmPasswordEntry.Text))
+                {
+                    await DisplayAlertAsync("Проверка", "Заполните никнейм, ФИО, телефон, почту и пароль.", "ОК");
+                    return;
+                }
+
+                string nickname = NicknameEntry.Text.Trim();
+                if (!NicknameRegex.IsMatch(nickname))
+                {
+                    await DisplayAlertAsync("Проверка", "Никнейм: 3-20 символов, только буквы, цифры и _.", "ОК");
+                    return;
+                }
+
+                string email = EmailEntry.Text.Trim();
+                if (!email.Contains('@'))
+                {
+                    await DisplayAlertAsync("Проверка", "Введите корректную почту.", "ОК");
+                    return;
+                }
+
+                if (!int.TryParse(HeightEntry.Text, out int height) || height <= 0)
+                {
+                    await DisplayAlertAsync("Проверка", "Введите корректный рост.", "ОК");
+                    return;
+                }
+
+                if (!int.TryParse(WeightEntry.Text, out int weight) || weight <= 0)
+                {
+                    await DisplayAlertAsync("Проверка", "Введите корректный вес.", "ОК");
+                    return;
+                }
+
+                string password = PasswordEntry.Text ?? string.Empty;
+                string confirmPassword = ConfirmPasswordEntry.Text ?? string.Empty;
+                if (!string.Equals(password, confirmPassword, StringComparison.Ordinal))
+                {
+                    await DisplayAlertAsync("Проверка", "Пароли не совпадают.", "ОК");
+                    return;
+                }
+
+                if (password.Length < 10)
+                {
+                    await DisplayAlertAsync("Проверка", "Пароль должен содержать минимум 10 символов.", "ОК");
+                    return;
+                }
+
+                UserRegistrationDto newUser = new()
+                {
+                    FullName = FullNameEntry.Text.Trim(),
+                    Nickname = nickname,
+                    Gender = GenderPicker.SelectedItem?.ToString() ?? "Не указывать",
+                    BirthDate = BirthDatePicker.Date.GetValueOrDefault(DateTime.Today),
+                    Phone = PhoneEntry.Text.Trim(),
+                    Email = email,
+                    Password = password,
+                    ConfirmPassword = confirmPassword,
+                    Height = height,
+                    Weight = weight,
+                    Goal = GoalPicker.SelectedItem?.ToString() ?? "Нет цели",
+                    SportActivity = ActivityPicker.SelectedItem?.ToString() ?? "Без спорта",
+                    ReceiveAds = ReceiveAdsCheckBox.IsChecked,
+                    Diseases = _diseases.ToList(),
+                    Allergens = _allergens.ToList()
+                };
+
+                RegisterResult result = await _apiService.RegisterUserAsync(newUser);
+
+                if (!result.Success)
+                {
+                    await DisplayAlertAsync("Ошибка регистрации", result.Message, "ОК");
+                    return;
+                }
+
+                AppSession.SetCurrentUser(result.UserId, result.Nickname);
+                AppSession.SetProfile(new UserProfileState
+                {
+                    FullName = newUser.FullName,
+                    Nickname = result.Nickname,
+                    Email = newUser.Email,
+                    Phone = newUser.Phone,
+                    Gender = newUser.Gender,
+                    Height = newUser.Height,
+                    Weight = newUser.Weight,
+                    Goal = newUser.Goal,
+                    SportActivity = newUser.SportActivity,
+                    Language = "Русский",
+                    Allergens = newUser.Allergens.ToList(),
+                    Diseases = newUser.Diseases.ToList()
+                });
+
+                await DisplayAlertAsync(
+                    "Регистрация завершена",
+                    $"{result.Message}\n\nНикнейм: {result.Nickname}",
+                    "ОК");
+
+                App.SetRootPage(new AppShell());
             }
-
-            if (!EmailEntry.Text.Contains('@'))
+            catch (Exception ex)
             {
-                await DisplayAlertAsync("Проверка", "Введите корректную почту.", "ОК");
-                return;
+                System.Diagnostics.Debug.WriteLine($"Registration flow failed: {ex}");
+                await DisplayAlertAsync(
+                    "Ошибка регистрации",
+                    "Не удалось завершить регистрацию. Проверьте сеть и повторите попытку.",
+                    "ОК");
             }
-
-            if (!int.TryParse(HeightEntry.Text, out int height) || height <= 0)
+            finally
             {
-                await DisplayAlertAsync("Проверка", "Введите корректный рост.", "ОК");
-                return;
+                SetRegistrationBusy(false);
             }
-
-            if (!int.TryParse(WeightEntry.Text, out int weight) || weight <= 0)
-            {
-                await DisplayAlertAsync("Проверка", "Введите корректный вес.", "ОК");
-                return;
-            }
-
-            if (!string.Equals(PasswordEntry.Text, ConfirmPasswordEntry.Text, StringComparison.Ordinal))
-            {
-                await DisplayAlertAsync("Проверка", "Пароли не совпадают.", "ОК");
-                return;
-            }
-
-            if ((PasswordEntry.Text?.Length ?? 0) < 10)
-            {
-                await DisplayAlertAsync("Проверка", "Пароль должен содержать минимум 10 символов.", "ОК");
-                return;
-            }
-
-            UserRegistrationDto newUser = new()
-            {
-                FullName = FullNameEntry.Text.Trim(),
-                Nickname = nickname,
-                Gender = GenderPicker.SelectedItem?.ToString() ?? "Не указывать",
-                BirthDate = BirthDatePicker.Date.GetValueOrDefault(DateTime.Today),
-                Phone = PhoneEntry.Text.Trim(),
-                Email = EmailEntry.Text.Trim(),
-                Password = PasswordEntry.Text ?? string.Empty,
-                ConfirmPassword = ConfirmPasswordEntry.Text ?? string.Empty,
-                Height = height,
-                Weight = weight,
-                Goal = GoalPicker.SelectedItem?.ToString() ?? "Нет цели",
-                SportActivity = ActivityPicker.SelectedItem?.ToString() ?? "Без спорта",
-                ReceiveAds = ReceiveAdsCheckBox.IsChecked,
-                Diseases = _diseases.ToList(),
-                Allergens = _allergens.ToList()
-            };
-
-            RegisterResult result = await _apiService.RegisterUserAsync(newUser);
-
-            if (!result.Success)
-            {
-                await DisplayAlertAsync("Ошибка регистрации", result.Message, "ОК");
-                return;
-            }
-
-            AppSession.SetCurrentUser(result.UserId, result.Nickname);
-            AppSession.SetProfile(new UserProfileState
-            {
-                FullName = newUser.FullName,
-                Nickname = result.Nickname,
-                Email = newUser.Email,
-                Phone = newUser.Phone,
-                Gender = newUser.Gender,
-                Height = newUser.Height,
-                Weight = newUser.Weight,
-                Goal = newUser.Goal,
-                SportActivity = newUser.SportActivity,
-                Language = "Русский",
-                Allergens = newUser.Allergens.ToList(),
-                Diseases = newUser.Diseases.ToList()
-            });
-
-            await DisplayAlertAsync(
-                "Регистрация завершена",
-                $"{result.Message}\n\nНикнейм: {result.Nickname}",
-                "ОК");
-
-            App.SetRootPage(new AppShell());
         }
 
         private async void OnGoToSignInClicked(object? sender, EventArgs e)
@@ -322,6 +348,15 @@ namespace AppFood.Views
         private static Color ResourceColor(string key)
         {
             return (Color)Application.Current!.Resources[key];
+        }
+
+        private void SetRegistrationBusy(bool isBusy)
+        {
+            _isSubmitting = isBusy;
+            ContinueButton.IsEnabled = !isBusy;
+            ContinueButton.Text = isBusy ? "Отправка..." : "Продолжить";
+            RegisterBusyIndicator.IsVisible = isBusy;
+            RegisterBusyIndicator.IsRunning = isBusy;
         }
     }
 }
