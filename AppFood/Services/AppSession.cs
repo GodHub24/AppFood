@@ -95,6 +95,69 @@ namespace AppFood.Services
             }
         }
 
+        public static async Task<bool> TryRestorePersistedSessionAsync()
+        {
+            try
+            {
+                if (!await HasPersistedTokensAsync())
+                {
+                    Preferences.Default.Remove(PersistedStateKey);
+                    ResetState();
+                    return false;
+                }
+
+                string json = Preferences.Default.Get(PersistedStateKey, string.Empty);
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    return false;
+                }
+
+                PersistedSessionState? state = JsonSerializer.Deserialize<PersistedSessionState>(json, JsonOptions);
+                if (state is null || state.UserId <= 0)
+                {
+                    return false;
+                }
+
+                CurrentUserId = state.UserId;
+                CurrentNickname = state.Nickname ?? string.Empty;
+                _profile = state.Profile ?? new UserProfileState();
+                if (string.IsNullOrWhiteSpace(_profile.Nickname))
+                {
+                    _profile.Nickname = CurrentNickname;
+                }
+
+                GenerationHistoryBuffer.Clear();
+                if (state.GenerationHistory is not null)
+                {
+                    GenerationHistoryBuffer.AddRange(state.GenerationHistory);
+                }
+
+                FridgeProductsBuffer.Clear();
+                if (state.FridgeProducts is not null)
+                {
+                    FridgeProductsBuffer.AddRange(state.FridgeProducts
+                        .Where(x => !string.IsNullOrWhiteSpace(x))
+                        .Select(x => x.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase));
+                }
+
+                _fridgeUsageMode = string.IsNullOrWhiteSpace(state.FridgeUsageMode)
+                    ? DefaultFridgeMode
+                    : state.FridgeUsageMode;
+
+                ProfileChanged?.Invoke();
+                GenerationHistoryChanged?.Invoke();
+                FridgeProductsChanged?.Invoke();
+                return true;
+            }
+            catch
+            {
+                Preferences.Default.Remove(PersistedStateKey);
+                ResetState();
+                return false;
+            }
+        }
+
         public static void SetCurrentUser(int userId, string nickname)
         {
             CurrentUserId = userId;
@@ -246,6 +309,33 @@ namespace AppFood.Services
                 if (!refreshExpiresAtUtc.HasValue || refreshExpiresAtUtc.Value <= DateTime.UtcNow)
                 {
                     _ = AuthTokenStore.ClearAsync();
+                    return false;
+                }
+
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static async Task<bool> HasPersistedTokensAsync()
+        {
+            try
+            {
+                string accessToken = await AuthTokenStore.GetAccessTokenAsync();
+                string refreshToken = await AuthTokenStore.GetRefreshTokenAsync();
+                DateTime? refreshExpiresAtUtc = await AuthTokenStore.GetRefreshTokenExpiresAtUtcAsync();
+
+                if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(refreshToken))
+                {
+                    return false;
+                }
+
+                if (!refreshExpiresAtUtc.HasValue || refreshExpiresAtUtc.Value <= DateTime.UtcNow)
+                {
+                    await AuthTokenStore.ClearAsync();
                     return false;
                 }
 

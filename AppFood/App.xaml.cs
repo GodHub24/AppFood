@@ -1,5 +1,6 @@
 using System.Linq;
 using AppFood.Services;
+using Microsoft.Maui.ApplicationModel;
 
 namespace AppFood
 {
@@ -12,11 +13,9 @@ namespace AppFood
 
         protected override Window CreateWindow(IActivationState? activationState)
         {
-            Page root = AppSession.TryRestorePersistedSession()
-                ? new AppShell()
-                : new NavigationPage(new MainPage());
-
-            return new Window(root);
+            Window window = new(new NavigationPage(new MainPage()));
+            _ = TryRestoreSessionAndSwitchRootAsync(window);
+            return window;
         }
 
         public static void SetRootPage(Page page)
@@ -26,6 +25,17 @@ namespace AppFood
             {
                 window.Page = page;
             }
+        }
+
+        private static async Task TryRestoreSessionAndSwitchRootAsync(Window window)
+        {
+            bool restored = await AppSession.TryRestorePersistedSessionAsync();
+            if (!restored)
+            {
+                return;
+            }
+
+            MainThread.BeginInvokeOnMainThread(() => { window.Page = new AppShell(); });
         }
     }
 }

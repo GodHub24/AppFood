@@ -1,132 +1,36 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:models="clr-namespace:AppFood.Models"
              x:Class="AppFood.MainPage"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource BackgroundBase}">
+             BackgroundColor="#000000">
 
-    <Grid Background="{StaticResource HeroGradientBrush}">
-        <ScrollView>
-            <VerticalStackLayout MaximumWidthRequest="960"
-                                 HorizontalOptions="Center"
-                                 Padding="{StaticResource AdaptiveHeroPadding}"
-                                 Spacing="18">
+    <Grid>
+        <Image Source="launch_hero.png"
+               Aspect="AspectFill" />
 
-                <Border Style="{StaticResource GlassCardStyle}"
-                       Padding="20">
-                    <Grid ColumnDefinitions="*,Auto"
-                          ColumnSpacing="12">
-                        <VerticalStackLayout Spacing="6">
-                            <Label Text="Рецепты, которые ощущаются как персональный AI-сервис"
-                                   Style="{StaticResource HeroTitleStyle}"
-                                   FontSize="31" />
-                            <Label Text="Умная генерация под цели, предпочтения и содержимое холодильника"
-                                   FontSize="15"
-                                   TextColor="{StaticResource TextSecondary}" />
-                        </VerticalStackLayout>
+        <Grid BackgroundColor="#55000000" />
 
-                        <Border Grid.Column="1"
-                               Padding="14,10"
-                               StrokeShape="RoundRectangle 20"
-                               BackgroundColor="{StaticResource SurfaceSecondary}"
-                               Stroke="{StaticResource StrokeSoft}"
-                               VerticalOptions="Start">
-                            <Label Text="2026"
-                                   FontAttributes="Bold"
-                                   TextColor="{StaticResource AccentGreen}" />
-                        </Border>
-                    </Grid>
-                </Border>
+        <VerticalStackLayout Padding="24,48,24,36"
+                             VerticalOptions="End"
+                             Spacing="14">
+            <Label Text="Delvian"
+                   FontSize="38"
+                   FontAttributes="Bold"
+                   TextColor="White" />
 
-                <Border Style="{StaticResource FloatingCardStyle}"
-                       Padding="0">
-                    <Grid Background="{StaticResource HeroGradientBrush}">
+            <Label Text="AI recipe assistant"
+                   FontSize="16"
+                   TextColor="#F2F2F2" />
 
-                        <CarouselView x:Name="OnboardingCarousel">
-                            <CarouselView.ItemTemplate>
-                                <DataTemplate x:DataType="models:OnboardingSlide">
-                                    <Grid Padding="24"
-                                          RowDefinitions="Auto,*,Auto"
-                                          RowSpacing="18">
-                                        <Border Grid.Row="0"
-                                               Padding="0"
-                                               StrokeShape="RoundRectangle 26"
-                                               HeightRequest="220"
-                                               Stroke="{StaticResource StrokeSoft}"
-                                               BackgroundColor="{StaticResource SurfaceSecondary}">
-                                            <Grid>
-                                                <Image Source="{Binding ImageSource}"
-                                                       Aspect="AspectFit"
-                                                       Margin="20" />
-                                            </Grid>
-                                        </Border>
-
-                                        <VerticalStackLayout Grid.Row="1"
-                                                             Spacing="10">
-                                            <Label Text="{Binding Title}"
-                                                   Style="{StaticResource HeroTitleStyle}"
-                                                   FontSize="30" />
-                                            <Label Text="{Binding Description}"
-                                                   FontSize="16"
-                                                   LineHeight="1.35"
-                                                   TextColor="{StaticResource TextSecondary}" />
-                                        </VerticalStackLayout>
-
-                                        <Border Grid.Row="2"
-                                               Style="{StaticResource GlassCardStyle}"
-                                               Padding="16">
-                                            <Grid ColumnDefinitions="Auto,*"
-                                                  ColumnSpacing="12">
-                                                <Label Text="✦"
-                                                       FontSize="18"
-                                                       TextColor="{StaticResource AccentLime}" />
-                                                <Label Grid.Column="1"
-                                                       Text="Фильтры, холодильник, история и публикация рецептов в едином AI-пространстве."
-                                                       FontSize="14"
-                                                       LineHeight="1.3"
-                                                       TextColor="{StaticResource TextSecondary}" />
-                                            </Grid>
-                                        </Border>
-                                    </Grid>
-                                </DataTemplate>
-                            </CarouselView.ItemTemplate>
-                        </CarouselView>
-                    </Grid>
-                </Border>
-
-                <Grid ColumnDefinitions="Auto,*,Auto"
-                      ColumnSpacing="10"
-                      VerticalOptions="Center">
-
-                    <Button Text="←"
-                            WidthRequest="56"
-                            HeightRequest="56"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Clicked="OnPreviousClicked" />
-
-                    <IndicatorView Grid.Column="1"
-                                   HorizontalOptions="Center"
-                                   IndicatorSize="10"
-                                   ItemsSource="{Binding Source={x:Reference OnboardingCarousel}, Path=ItemsSource}"
-                                   Position="{Binding Source={x:Reference OnboardingCarousel}, Path=Position}" />
-
-                    <Button Grid.Column="2"
-                            Text="→"
-                            WidthRequest="56"
-                            HeightRequest="56"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Clicked="OnNextClicked" />
-                </Grid>
-
-                <Button x:Name="StartButton"
-                        Text="Начать"
-                        HeightRequest="60"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        Clicked="OnStartClicked" />
-            </VerticalStackLayout>
-        </ScrollView>
+            <Button x:Name="StartButton"
+                    Text="Продолжить"
+                    HeightRequest="56"
+                    Clicked="OnStartClicked"
+                    BackgroundColor="#3C8D2F"
+                    TextColor="White"
+                    CornerRadius="16"
+                    FontAttributes="Bold" />
+        </VerticalStackLayout>
     </Grid>
 </ContentPage>
-
-
