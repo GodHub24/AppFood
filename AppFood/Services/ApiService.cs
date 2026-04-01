@@ -306,6 +306,7 @@ namespace AppFood.Services
                     using HttpRequestMessage request = buildRequest(baseUrl);
                     request.RequestUri = new Uri($"{baseUrl}/{relativePath}");
                     request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    ApplyPinnedHostHeaderIfIpFallback(request);
 
                     if (requiresAuth)
                     {
@@ -361,6 +362,24 @@ namespace AppFood.Services
             }
 
             return ApiResult<T>.Fail(message);
+        }
+
+        private static void ApplyPinnedHostHeaderIfIpFallback(HttpRequestMessage request)
+        {
+            if (request.RequestUri is null)
+            {
+                return;
+            }
+
+            bool isPinnedIp = FallbackApiIps.Any(ip =>
+                string.Equals(ip, request.RequestUri.Host, StringComparison.OrdinalIgnoreCase));
+
+            if (!isPinnedIp)
+            {
+                return;
+            }
+
+            request.Headers.Host = PinnedApiHosts[0];
         }
 
         private async Task<bool> AttachAuthorizationAsync(string baseUrl, HttpRequestMessage request)
@@ -458,10 +477,11 @@ namespace AppFood.Services
             }
 
             // Production endpoints are always included.
+            // Prefer direct IP first to bypass stale DNS on client networks.
+            candidates.Add("https://51.250.117.126/api");
             // For local development, APPFOOD_API_BASE_URL has higher priority.
             candidates.Add("https://api.delvian.ru/api");
             candidates.Add("https://www.api.delvian.ru/api");
-            candidates.Add("https://51.250.117.126/api");
 
 #if ANDROID
             candidates.Add("https://10.0.2.2:5032/api");
