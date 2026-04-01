@@ -42,8 +42,14 @@ ALLOWED_HOSTS="$(read_env_value "APPFOOD_ALLOWED_HOSTS")"
 
 CORS_1="$(read_env_value "APPFOOD_CORS_ORIGIN_1")"
 CORS_2="$(read_env_value "APPFOOD_CORS_ORIGIN_2")"
+CORS_3="$(read_env_value "APPFOOD_CORS_ORIGIN_3")"
 [[ -n "${CORS_1}" ]] || fail "APPFOOD_CORS_ORIGIN_1 must be set in ${ENV_FILE}"
 [[ -n "${CORS_2}" ]] || fail "APPFOOD_CORS_ORIGIN_2 must be set in ${ENV_FILE}"
+[[ "${CORS_1}" =~ ^https:// ]] || fail "APPFOOD_CORS_ORIGIN_1 must start with https://"
+[[ "${CORS_2}" =~ ^https:// ]] || fail "APPFOOD_CORS_ORIGIN_2 must start with https://"
+if [[ -n "${CORS_3}" ]]; then
+  [[ "${CORS_3}" =~ ^https:// ]] || fail "APPFOOD_CORS_ORIGIN_3 must start with https://"
+fi
 
 PROXY_1="$(read_env_value "APPFOOD_TRUSTED_PROXY_1")"
 [[ -n "${PROXY_1}" ]] || fail "APPFOOD_TRUSTED_PROXY_1 must be set in ${ENV_FILE}"

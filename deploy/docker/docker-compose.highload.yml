@@ -19,15 +19,28 @@ x-api-common: &api-common
     AllowedHosts: "${APPFOOD_ALLOWED_HOSTS}"
     Cors__AllowedOrigins__0: "${APPFOOD_CORS_ORIGIN_1}"
     Cors__AllowedOrigins__1: "${APPFOOD_CORS_ORIGIN_2}"
+    Cors__AllowedOrigins__2: "${APPFOOD_CORS_ORIGIN_3:-https://delvian.ru}"
     APPFOOD_JWT_KEYRING_JSON_FILE: /run/secrets/appfood_jwt_keyring_json
     APPFOOD_DB_ENCRYPTION_KEY_FILE: /run/secrets/appfood_db_encryption_key
     APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS_FILE: "${APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS_FILE:-}"
     APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS: "${APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS:-}"
     GIGACHAT_API_KEY_FILE: /run/secrets/gigachat_api_key
   secrets:
-    - appfood_jwt_keyring_json
-    - appfood_db_encryption_key
-    - gigachat_api_key
+    - source: appfood_jwt_keyring_json
+      target: appfood_jwt_keyring_json
+      uid: "10001"
+      gid: "0"
+      mode: 0444
+    - source: appfood_db_encryption_key
+      target: appfood_db_encryption_key
+      uid: "10001"
+      gid: "0"
+      mode: 0444
+    - source: gigachat_api_key
+      target: gigachat_api_key
+      uid: "10001"
+      gid: "0"
+      mode: 0444
 
 services:
   appfood-api-1:

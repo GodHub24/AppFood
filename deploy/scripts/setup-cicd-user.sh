@@ -42,7 +42,7 @@ fi
 
 SUDOERS_FILE="/etc/sudoers.d/${DEPLOY_USER}-appfood"
 cat > "${SUDOERS_FILE}" <<EOF
-${DEPLOY_USER} ALL=(root) NOPASSWD: /usr/sbin/nginx -t, /bin/systemctl reload nginx, /bin/systemctl restart nginx
+${DEPLOY_USER} ALL=(root) NOPASSWD: /usr/sbin/nginx -t, /usr/bin/nginx -t, /bin/systemctl reload nginx, /usr/bin/systemctl reload nginx, /bin/systemctl restart nginx, /usr/bin/systemctl restart nginx
 EOF
 chmod 440 "${SUDOERS_FILE}"
 
