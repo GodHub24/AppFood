@@ -1,4 +1,6 @@
 using System.Linq;
+using AppFood.Services;
+using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 
 namespace AppFood
@@ -12,7 +14,9 @@ namespace AppFood
 
         protected override Window CreateWindow(IActivationState? activationState)
         {
-            return new Window(new NavigationPage(new MainPage()));
+            Window window = new(new NavigationPage(new MainPage()));
+            _ = TryRestoreSessionAndSwitchRootAsync(window);
+            return window;
         }
 
         public static void SetRootPage(Page page)
@@ -21,6 +25,38 @@ namespace AppFood
             if (window is not null)
             {
                 window.Page = page;
+            }
+        }
+
+        private static async Task TryRestoreSessionAndSwitchRootAsync(Window window)
+        {
+            try
+            {
+                bool restored = await AppSession.TryRestorePersistedSessionAsync();
+                if (!restored)
+                {
+                    return;
+                }
+
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    try
+                    {
+                        window.Page = new AppShell();
+                    }
+                    catch (Exception shellEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"AppShell init failed, fallback to MainPage: {shellEx}");
+                        AppSession.ClearSession();
+                        window.Page = new NavigationPage(new MainPage());
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Session restore failed: {ex}");
+                AppSession.ClearSession();
+                MainThread.BeginInvokeOnMainThread(() => { window.Page = new NavigationPage(new MainPage()); });
             }
         }
     }

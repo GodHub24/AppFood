@@ -3,11 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="AppFood.MainPage"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="#121212">
+             BackgroundColor="#000000">
 
     <Grid>
+        <Image Source="launch_hero.png"
+               Aspect="AspectFill" />
+
+        <Grid BackgroundColor="#55000000" />
+
         <VerticalStackLayout Padding="24,48,24,36"
-                             VerticalOptions="Center"
+                             VerticalOptions="End"
                              Spacing="14">
             <Label Text="Delvian"
                    FontSize="38"
