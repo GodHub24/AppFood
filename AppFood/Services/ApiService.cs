@@ -1,6 +1,8 @@
 ﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using AppFood.Models;
@@ -9,6 +11,17 @@ namespace AppFood.Services
 {
     public sealed class ApiService
     {
+        private static readonly string[] PinnedApiHosts =
+        {
+            "api.delvian.ru",
+            "www.api.delvian.ru"
+        };
+
+        private static readonly string[] FallbackApiIps =
+        {
+            "51.250.117.126"
+        };
+
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
         {
             PropertyNameCaseInsensitive = true
@@ -21,7 +34,7 @@ namespace AppFood.Services
         public ApiService()
         {
             _baseUrls = ResolveBaseUrls();
-            _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+            _httpClient = new HttpClient(CreateHttpHandler()) { Timeout = TimeSpan.FromSeconds(25) };
         }
 
         public async Task<(List<MetadataItem> diseases, List<MetadataItem> allergens)> GetMetadataAsync()
@@ -431,6 +444,13 @@ namespace AppFood.Services
         private static List<string> ResolveBaseUrls()
         {
             List<string> candidates = new();
+            string? fromEnvList = Environment.GetEnvironmentVariable("APPFOOD_API_BASE_URLS");
+            if (!string.IsNullOrWhiteSpace(fromEnvList))
+            {
+                candidates.AddRange(fromEnvList
+                    .Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
+
             string? fromEnv = Environment.GetEnvironmentVariable("APPFOOD_API_BASE_URL");
             if (!string.IsNullOrWhiteSpace(fromEnv))
             {
@@ -441,6 +461,7 @@ namespace AppFood.Services
             // For local development, APPFOOD_API_BASE_URL has higher priority.
             candidates.Add("https://api.delvian.ru/api");
             candidates.Add("https://www.api.delvian.ru/api");
+            candidates.Add("https://51.250.117.126/api");
 
 #if ANDROID
             candidates.Add("https://10.0.2.2:5032/api");
@@ -464,6 +485,50 @@ namespace AppFood.Services
                 .Where(url => !string.IsNullOrWhiteSpace(url))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList()!;
+        }
+
+        private static HttpMessageHandler CreateHttpHandler()
+        {
+            HttpClientHandler handler = new();
+            handler.ServerCertificateCustomValidationCallback = ValidateServerCertificate;
+            return handler;
+        }
+
+        private static bool ValidateServerCertificate(
+            HttpRequestMessage request,
+            X509Certificate2? certificate,
+            X509Chain? _,
+            SslPolicyErrors sslPolicyErrors)
+        {
+            if (sslPolicyErrors == SslPolicyErrors.None)
+            {
+                return true;
+            }
+
+            if (request.RequestUri is null || certificate is null)
+            {
+                return false;
+            }
+
+            string requestHost = request.RequestUri.Host;
+            bool isPinnedIp = FallbackApiIps.Any(ip => string.Equals(ip, requestHost, StringComparison.OrdinalIgnoreCase));
+            if (!isPinnedIp)
+            {
+                return false;
+            }
+
+            if (sslPolicyErrors != SslPolicyErrors.RemoteCertificateNameMismatch)
+            {
+                return false;
+            }
+
+            string dnsName = certificate.GetNameInfo(X509NameType.DnsName, false);
+            if (string.IsNullOrWhiteSpace(dnsName))
+            {
+                dnsName = certificate.GetNameInfo(X509NameType.SimpleName, false);
+            }
+
+            return PinnedApiHosts.Any(host => string.Equals(host, dnsName, StringComparison.OrdinalIgnoreCase));
         }
 
         private static JsonElement ParseJson(string raw)
