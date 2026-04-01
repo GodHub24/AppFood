@@ -282,6 +282,8 @@ namespace AppFood.Services
             bool requiresAuth,
             Func<string, HttpRequestMessage> buildRequest)
         {
+            Exception? lastTransportException = null;
+
             foreach (string baseUrl in OrderedBaseUrls())
             {
                 bool refreshed = false;
@@ -332,13 +334,20 @@ namespace AppFood.Services
                     }
                     catch (Exception ex)
                     {
+                        lastTransportException = ex;
                         System.Diagnostics.Debug.WriteLine($"ApiService transport error for {baseUrl}: {ex.GetType().Name}");
                         break;
                     }
                 }
             }
 
-            return ApiResult<T>.Fail("Не удалось подключиться к серверу. Проверьте сеть и повторите попытку.");
+            string message = "Не удалось подключиться к серверу. Проверьте интернет и доступность https://api.delvian.ru.";
+            if (lastTransportException is TaskCanceledException)
+            {
+                message = "Сервер недоступен или отвечает слишком долго. Проверьте интернет и повторите попытку.";
+            }
+
+            return ApiResult<T>.Fail(message);
         }
 
         private async Task<bool> AttachAuthorizationAsync(string baseUrl, HttpRequestMessage request)

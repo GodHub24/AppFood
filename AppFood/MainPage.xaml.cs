@@ -14,8 +14,15 @@ namespace AppFood
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            await MotionSystem.RevealAsync(this, MotionSystem.Slow);
-            await MotionSystem.PulseAsync(StartButton, 1.04, MotionSystem.Quick);
+            try
+            {
+                await MotionSystem.RevealAsync(this, MotionSystem.Slow);
+                await MotionSystem.PulseAsync(StartButton, 1.04, MotionSystem.Quick);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"MainPage animation failed: {ex}");
+            }
         }
 
         private async void OnStartClicked(object? sender, EventArgs e)

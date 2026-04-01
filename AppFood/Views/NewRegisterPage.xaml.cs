@@ -14,6 +14,9 @@ namespace AppFood.Views
         private bool _isSubmitting;
 
         private static readonly Regex NicknameRegex = new("^[\\p{L}\\p{N}_]{3,20}$", RegexOptions.Compiled);
+        private static readonly Regex StrongPasswordRegex = new(
+            @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z\d]).{10,128}$",
+            RegexOptions.Compiled);
 
         public NewRegisterPage()
         {
@@ -272,6 +275,15 @@ namespace AppFood.Views
                 if (password.Length < 10)
                 {
                     await DisplayAlertAsync("Проверка", "Пароль должен содержать минимум 10 символов.", "ОК");
+                    return;
+                }
+
+                if (!StrongPasswordRegex.IsMatch(password))
+                {
+                    await DisplayAlertAsync(
+                        "Проверка",
+                        "Пароль должен содержать: заглавную и строчную букву, цифру и спецсимвол (например #).",
+                        "ОК");
                     return;
                 }
 

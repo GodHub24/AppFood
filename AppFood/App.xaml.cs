@@ -1,6 +1,7 @@
 using System.Linq;
 using AppFood.Services;
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Controls;
 
 namespace AppFood
 {
@@ -29,13 +30,34 @@ namespace AppFood
 
         private static async Task TryRestoreSessionAndSwitchRootAsync(Window window)
         {
-            bool restored = await AppSession.TryRestorePersistedSessionAsync();
-            if (!restored)
+            try
             {
-                return;
-            }
+                bool restored = await AppSession.TryRestorePersistedSessionAsync();
+                if (!restored)
+                {
+                    return;
+                }
 
-            MainThread.BeginInvokeOnMainThread(() => { window.Page = new AppShell(); });
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    try
+                    {
+                        window.Page = new AppShell();
+                    }
+                    catch (Exception shellEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"AppShell init failed, fallback to MainPage: {shellEx}");
+                        AppSession.ClearSession();
+                        window.Page = new NavigationPage(new MainPage());
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Session restore failed: {ex}");
+                AppSession.ClearSession();
+                MainThread.BeginInvokeOnMainThread(() => { window.Page = new NavigationPage(new MainPage()); });
+            }
         }
     }
 }
