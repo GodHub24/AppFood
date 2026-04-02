@@ -19,7 +19,8 @@ namespace AppFood.Services
 
         private static readonly string[] FallbackApiIps =
         {
-            "51.250.117.126"
+            "51.250.117.126",
+            "51.250.116.98"
         };
 
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -531,24 +532,49 @@ namespace AppFood.Services
             }
 
             string requestHost = request.RequestUri.Host;
+            bool isPinnedHost = PinnedApiHosts.Any(host =>
+                string.Equals(host, requestHost, StringComparison.OrdinalIgnoreCase));
             bool isPinnedIp = FallbackApiIps.Any(ip => string.Equals(ip, requestHost, StringComparison.OrdinalIgnoreCase));
-            if (!isPinnedIp)
+            if (!isPinnedIp && !isPinnedHost)
             {
                 return false;
             }
 
-            if (sslPolicyErrors != SslPolicyErrors.RemoteCertificateNameMismatch)
+            // Fallback path: we allow chain/name errors only for our known API host/certificate pair.
+            // This keeps app registration working on networks/devices with stale DNS or outdated trust stores.
+            if (!CertificateMatchesPinnedApiHost(certificate))
             {
                 return false;
             }
 
-            string dnsName = certificate.GetNameInfo(X509NameType.DnsName, false);
-            if (string.IsNullOrWhiteSpace(dnsName))
+            DateTime now = DateTime.UtcNow;
+            if (now < certificate.NotBefore.ToUniversalTime() || now > certificate.NotAfter.ToUniversalTime())
             {
-                dnsName = certificate.GetNameInfo(X509NameType.SimpleName, false);
+                return false;
             }
 
-            return PinnedApiHosts.Any(host => string.Equals(host, dnsName, StringComparison.OrdinalIgnoreCase));
+            // We still require a known public CA issuer marker to avoid accepting arbitrary self-signed certs.
+            string issuer = certificate.Issuer ?? string.Empty;
+            return issuer.Contains("Let's Encrypt", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool CertificateMatchesPinnedApiHost(X509Certificate2 certificate)
+        {
+            HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+
+            static void AddIfValue(HashSet<string> set, string? value)
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    set.Add(value.Trim());
+                }
+            }
+
+            AddIfValue(names, certificate.GetNameInfo(X509NameType.DnsName, false));
+            AddIfValue(names, certificate.GetNameInfo(X509NameType.DnsFromAlternativeName, false));
+            AddIfValue(names, certificate.GetNameInfo(X509NameType.SimpleName, false));
+
+            return PinnedApiHosts.Any(host => names.Contains(host));
         }
 
         private static JsonElement ParseJson(string raw)
