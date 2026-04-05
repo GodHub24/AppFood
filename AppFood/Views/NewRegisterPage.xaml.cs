@@ -31,7 +31,14 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            try
+            {
+                await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"NewRegisterPage animation failed: {ex}");
+            }
         }
 
         private void ConfigurePickers()

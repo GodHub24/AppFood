@@ -38,13 +38,28 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-
-            if (!_hasLoaded)
+            try
             {
-                await LoadProductsAsync(showInitialSkeleton: true);
+                if (!_hasLoaded)
+                {
+                    await LoadProductsAsync(showInitialSkeleton: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                _lastLoadError = "Не удалось загрузить холодильник. Проверьте интернет.";
+                System.Diagnostics.Debug.WriteLine($"CatalogPage load failed: {ex}");
+                UpdateStateViews();
             }
 
-            await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            try
+            {
+                await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"CatalogPage animation failed: {ex}");
+            }
         }
 
         private async Task LoadProductsAsync(bool showInitialSkeleton = false, bool isRefresh = false)

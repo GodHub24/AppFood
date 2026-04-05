@@ -18,10 +18,7 @@ namespace AppFood.Services
         };
 
         private static readonly string[] FallbackApiIps =
-        {
-            "51.250.117.126",
-            "51.250.116.98"
-        };
+            ResolveFallbackApiIps();
 
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
         {
@@ -35,7 +32,7 @@ namespace AppFood.Services
         public ApiService()
         {
             _baseUrls = ResolveBaseUrls();
-            _httpClient = new HttpClient(CreateHttpHandler()) { Timeout = TimeSpan.FromSeconds(25) };
+            _httpClient = new HttpClient(CreateHttpHandler()) { Timeout = TimeSpan.FromSeconds(12) };
         }
 
         public async Task<(List<MetadataItem> diseases, List<MetadataItem> allergens)> GetMetadataAsync()
@@ -298,7 +295,7 @@ namespace AppFood.Services
         {
             Exception? lastTransportException = null;
 
-            foreach (string baseUrl in OrderedBaseUrls())
+            foreach (string baseUrl in OrderedBaseUrls().Take(3))
             {
                 bool refreshed = false;
 
@@ -478,11 +475,10 @@ namespace AppFood.Services
             }
 
             // Production endpoints are always included.
-            // Prefer direct IP first to bypass stale DNS on client networks.
-            candidates.Add("https://51.250.117.126/api");
-            // For local development, APPFOOD_API_BASE_URL has higher priority.
+            // Domain endpoints stay first to avoid certificate and routing side effects.
             candidates.Add("https://api.delvian.ru/api");
             candidates.Add("https://www.api.delvian.ru/api");
+            candidates.AddRange(FallbackApiIps.Select(ip => $"https://{ip}/api"));
 
 #if ANDROID
             candidates.Add("https://10.0.2.2:5032/api");
@@ -540,6 +536,12 @@ namespace AppFood.Services
                 return false;
             }
 
+            // For normal domain requests we keep strict platform validation.
+            if (isPinnedHost)
+            {
+                return sslPolicyErrors == SslPolicyErrors.None;
+            }
+
             // Fallback path: we allow chain/name errors only for our known API host/certificate pair.
             // This keeps app registration working on networks/devices with stale DNS or outdated trust stores.
             if (!CertificateMatchesPinnedApiHost(certificate))
@@ -556,6 +558,21 @@ namespace AppFood.Services
             // We still require a known public CA issuer marker to avoid accepting arbitrary self-signed certs.
             string issuer = certificate.Issuer ?? string.Empty;
             return issuer.Contains("Let's Encrypt", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string[] ResolveFallbackApiIps()
+        {
+            string? raw = Environment.GetEnvironmentVariable("APPFOOD_API_FALLBACK_IPS");
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return Array.Empty<string>();
+            }
+
+            return raw
+                .Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
         }
 
         private static bool CertificateMatchesPinnedApiHost(X509Certificate2 certificate)

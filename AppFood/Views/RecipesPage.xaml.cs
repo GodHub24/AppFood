@@ -74,8 +74,26 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            await RefreshDataAsync(showOverlay: true);
-            await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            try
+            {
+                await RefreshDataAsync(showOverlay: true);
+            }
+            catch (Exception ex)
+            {
+                _lastLoadError = "Не удалось загрузить ленту. Проверьте интернет и повторите попытку.";
+                System.Diagnostics.Debug.WriteLine($"RecipesPage load failed: {ex}");
+                ApplySearchAndSort();
+            }
+
+            try
+            {
+                await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"RecipesPage animation failed: {ex}");
+            }
+
             UpdateResponsiveLayout();
         }
 
@@ -97,12 +115,16 @@ namespace AppFood.Views
         private async Task RefreshDataAsync(bool showOverlay)
         {
             FeedLoadingOverlay.IsVisible = showOverlay;
-
-            await LoadFavoriteKeysAsync();
-            await LoadRecipesAsync();
-
-            FeedLoadingOverlay.IsVisible = false;
-            RecipesRefreshView.IsRefreshing = false;
+            try
+            {
+                await LoadFavoriteKeysAsync();
+                await LoadRecipesAsync();
+            }
+            finally
+            {
+                FeedLoadingOverlay.IsVisible = false;
+                RecipesRefreshView.IsRefreshing = false;
+            }
         }
 
         private async Task LoadFavoriteKeysAsync()

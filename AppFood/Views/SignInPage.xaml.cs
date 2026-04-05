@@ -15,7 +15,14 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            try
+            {
+                await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"SignInPage animation failed: {ex}");
+            }
         }
 
         private async void OnSignInClicked(object? sender, EventArgs e)

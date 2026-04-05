@@ -35,8 +35,25 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            await RefreshAllAsync();
-            await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            try
+            {
+                await RefreshAllAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"CommunityPage refresh failed: {ex}");
+                SentEmptyLabel.Text = "Не удалось загрузить сообщество. Проверьте интернет.";
+            }
+
+            try
+            {
+                await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"CommunityPage animation failed: {ex}");
+            }
+
             UpdateResponsiveLayout();
         }
 
