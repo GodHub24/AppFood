@@ -48,9 +48,9 @@ echo "[1/4] Restoring AppFood..."
 dotnet restore AppFood/AppFood.csproj --configfile NuGet.Config -v minimal
 
 echo "[2/4] Publishing signed arm64 APK..."
-dotnet publish AppFood/AppFood.csproj -c Release -f net10.0-android --no-restore \
+dotnet publish AppFood/AppFood.csproj -c Release -f net10.0-android -r android-arm64 --no-restore \
   -p:AndroidPackageFormats=apk \
-  -p:AndroidSupportedAbis=arm64-v8a \
+  -p:RuntimeIdentifier=android-arm64 \
   -p:AndroidKeyStore=true \
   -p:AndroidSigningKeyStore="${KS_FILE}" \
   -p:AndroidSigningStorePass="${STORE_PASS}" \
