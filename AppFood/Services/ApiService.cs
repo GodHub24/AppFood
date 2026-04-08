@@ -19,6 +19,7 @@ namespace AppFood.Services
 
         private static readonly string[] DefaultFallbackApiIps =
         {
+            "84.201.186.195",
             "84.201.186.200",
             "51.250.117.126",
             "51.250.116.98"
@@ -311,6 +312,7 @@ namespace AppFood.Services
             Func<string, HttpRequestMessage> buildRequest)
         {
             Exception? lastTransportException = null;
+            string? lastApiError = null;
 
             foreach (string baseUrl in OrderedBaseUrls().Take(5))
             {
@@ -350,7 +352,14 @@ namespace AppFood.Services
 
                         if (!response.IsSuccessStatusCode)
                         {
-                            return ApiResult<T>.Fail(ParseError(raw) ?? "РЎРµСЂРІРµСЂ РІРµСЂРЅСѓР» РѕС€РёР±РєСѓ.");
+                            string parsedError = ParseError(raw) ?? "РЎРµСЂРІРµСЂ РІРµСЂРЅСѓР» РѕС€РёР±РєСѓ.";
+                            if (ShouldTryNextEndpoint(response.StatusCode, raw))
+                            {
+                                lastApiError = parsedError;
+                                break;
+                            }
+
+                            return ApiResult<T>.Fail(parsedError);
                         }
 
                         _activeBaseUrl = baseUrl;
@@ -370,6 +379,11 @@ namespace AppFood.Services
                         break;
                     }
                 }
+            }
+
+            if (!string.IsNullOrWhiteSpace(lastApiError) && lastTransportException is null)
+            {
+                return ApiResult<T>.Fail(lastApiError);
             }
 
             string message = "Не удалось подключиться к серверу. Проверьте интернет и доступность https://api.delvian.ru.";
@@ -592,10 +606,36 @@ namespace AppFood.Services
                 : raw.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     .Where(value => !string.IsNullOrWhiteSpace(value));
 
-            return configured
-                .Concat(DefaultFallbackApiIps)
+            return DefaultFallbackApiIps
+                .Concat(configured)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+        }
+
+        private static bool ShouldTryNextEndpoint(HttpStatusCode statusCode, string raw)
+        {
+            int code = (int)statusCode;
+            if (code >= 500)
+            {
+                return true;
+            }
+
+            if (statusCode == HttpStatusCode.BadRequest)
+            {
+                if (LooksLikeHtml(raw) ||
+                    raw.Contains("Invalid Hostname", StringComparison.OrdinalIgnoreCase) ||
+                    raw.Contains("Bad Gateway", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            if (statusCode == HttpStatusCode.NotFound && LooksLikeHtml(raw))
+            {
+                return true;
+            }
+
+            return false;
         }
 
         private static bool CertificateMatchesPinnedApiHost(X509Certificate2 certificate)
