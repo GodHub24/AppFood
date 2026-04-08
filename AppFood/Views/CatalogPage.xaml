@@ -2,7 +2,8 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="AppFood.Views.CatalogPage"
-             Title="Холодильник"
+             Title=""
+             Shell.NavBarIsVisible="False"
              SafeAreaEdges="All"
              BackgroundColor="#F7F7F5">
 
@@ -28,17 +29,12 @@
                            VerticalTextAlignment="Center" />
                 </Border>
 
-                <VerticalStackLayout Grid.Column="1"
-                                     Spacing="2"
-                                     VerticalOptions="Center">
-                    <Label Text="Холодильник"
-                           FontSize="32"
-                           FontAttributes="Bold"
-                           TextColor="#2E3A2F" />
-                    <Label Text="Управляйте продуктами и сроками хранения"
-                           FontSize="13"
-                           TextColor="#798178" />
-                </VerticalStackLayout>
+                <Label Grid.Column="1"
+                       Text="Управляйте продуктами и сроками хранения"
+                       VerticalOptions="Center"
+                       FontSize="15"
+                       FontAttributes="Bold"
+                       TextColor="#4C5D4D" />
             </Grid>
 
             <Grid ColumnDefinitions="*,*"

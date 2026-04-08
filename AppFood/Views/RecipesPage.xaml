@@ -4,7 +4,8 @@
              xmlns:controls="clr-namespace:AppFood.Views.Controls"
              x:Class="AppFood.Views.RecipesPage"
              x:Name="RootPage"
-             Title="Лента"
+             Title=""
+             Shell.NavBarIsVisible="False"
              SafeAreaEdges="All"
              BackgroundColor="#F7F7F5">
 

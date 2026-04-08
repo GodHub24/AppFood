@@ -108,7 +108,7 @@ namespace AppFood.Services
                 Weight = result.Data.Weight,
                 Goal = result.Data.Goal,
                 SportActivity = result.Data.SportActivity,
-                Language = "Р СѓСЃСЃРєРёР№",
+                Language = "Русский",
                 Allergens = result.Data.Allergens,
                 Diseases = result.Data.Diseases
             };
@@ -332,7 +332,7 @@ namespace AppFood.Services
                         bool attached = await AttachAuthorizationAsync(baseUrl, request);
                         if (!attached)
                         {
-                            return ApiResult<T>.Fail("РўСЂРµР±СѓРµС‚СЃСЏ РІС…РѕРґ РІ Р°РєРєР°СѓРЅС‚.");
+                            return ApiResult<T>.Fail("Требуется вход в аккаунт.");
                         }
                     }
 
@@ -352,7 +352,7 @@ namespace AppFood.Services
 
                         if (!response.IsSuccessStatusCode)
                         {
-                            string parsedError = ParseError(raw) ?? "РЎРµСЂРІРµСЂ РІРµСЂРЅСѓР» РѕС€РёР±РєСѓ.";
+                            string parsedError = ParseError(raw) ?? "Сервер вернул ошибку.";
                             if (ShouldTryNextEndpoint(response.StatusCode, raw))
                             {
                                 lastApiError = parsedError;
@@ -508,10 +508,10 @@ namespace AppFood.Services
             }
 
             // Production endpoints are always included.
-            // Domain endpoints stay first to avoid certificate and routing side effects.
+            // Prefer pinned IP fallbacks first to bypass temporary DNS propagation issues.
+            candidates.AddRange(FallbackApiIps.Select(ip => $"https://{ip}/api"));
             candidates.Add("https://api.delvian.ru/api");
             candidates.Add("https://www.api.delvian.ru/api");
-            candidates.AddRange(FallbackApiIps.Select(ip => $"https://{ip}/api"));
 
 #if ANDROID
             candidates.Add("https://10.0.2.2:5032/api");
@@ -826,21 +826,45 @@ namespace AppFood.Services
                 .ToArray())
                 .Trim();
 
+            if (LooksLikeUtf8Mojibake(cleaned))
+            {
+                return "Сервер вернул нечитаемый ответ. Проверьте подключение и повторите попытку.";
+            }
+
             return cleaned.Length <= 300 ? cleaned : cleaned[..300];
+        }
+
+        private static bool LooksLikeUtf8Mojibake(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            int suspiciousChars = 0;
+            foreach (char ch in value)
+            {
+                if (ch is 'Р' or 'С' or 'Ð' or 'Ñ' or 'Ѓ' or '‚')
+                {
+                    suspiciousChars++;
+                }
+            }
+
+            return suspiciousChars >= 8;
         }
 
         private static List<MetadataItem> DefaultDiseases() => new()
         {
-            new() { Id = 1, Name = "Р“Р°СЃС‚СЂРёС‚" },
-            new() { Id = 2, Name = "РЇР·РІР°" },
-            new() { Id = 3, Name = "РќРµРїРµСЂРµРЅРѕСЃРёРјРѕСЃС‚СЊ Р»Р°РєС‚РѕР·С‹" }
+            new() { Id = 1, Name = "Гастрит" },
+            new() { Id = 2, Name = "Язва" },
+            new() { Id = 3, Name = "Непереносимость лактозы" }
         };
 
         private static List<MetadataItem> DefaultAllergens() => new()
         {
-            new() { Id = 1, Name = "РњРѕСЂРєРѕРІСЊ" },
-            new() { Id = 2, Name = "РњРѕР»РѕРєРѕ" },
-            new() { Id = 3, Name = "РћСЂРµС…Рё" }
+            new() { Id = 1, Name = "Морковь" },
+            new() { Id = 2, Name = "Молоко" },
+            new() { Id = 3, Name = "Орехи" }
         };
 
         private async Task<ApiResult<List<Product>>> GetProductsCoreAsync()
@@ -863,7 +887,7 @@ namespace AppFood.Services
                     Id = Guid.NewGuid().ToString("N"),
                     Name = name,
                     Quantity = 1,
-                    Unit = "С€С‚."
+                    Unit = "шт."
                 })
                 .ToList();
 
@@ -889,7 +913,7 @@ namespace AppFood.Services
                 Id = Guid.NewGuid().ToString("N"),
                 Name = request.Name?.Trim() ?? string.Empty,
                 Quantity = Math.Max(1, request.Quantity),
-                Unit = string.IsNullOrWhiteSpace(request.Unit) ? "С€С‚." : request.Unit.Trim()
+                Unit = string.IsNullOrWhiteSpace(request.Unit) ? "шт." : request.Unit.Trim()
             };
 
             AppSession.AddFridgeProduct(local.Name);

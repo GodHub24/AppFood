@@ -174,10 +174,6 @@ namespace AppFood.ViewModels
             Task<ApiResult<string>> imageTask = _apiService.GetRecipeImageByGetAsync(imageQuery);
 
             ApiResult<RecipeGenerationResponse> result = await recipeTask;
-            ApiResult<string> imageResult = await imageTask;
-            string imageByTitle = imageResult.Success && !string.IsNullOrWhiteSpace(imageResult.Data)
-                ? _apiService.NormalizeImageUrl(imageResult.Data)
-                : string.Empty;
 
             if (!result.Success || result.Data is null)
             {
@@ -187,6 +183,17 @@ namespace AppFood.ViewModels
 
                 return GenerationOperationResult.Fail(errorMessage);
             }
+
+            ApiResult<string> imageResult = ApiResult<string>.Fail("timeout");
+            Task completedImageTask = await Task.WhenAny(imageTask, Task.Delay(TimeSpan.FromSeconds(4)));
+            if (completedImageTask == imageTask)
+            {
+                imageResult = await imageTask;
+            }
+
+            string imageByTitle = imageResult.Success && !string.IsNullOrWhiteSpace(imageResult.Data)
+                ? _apiService.NormalizeImageUrl(imageResult.Data)
+                : string.Empty;
 
             GeneratedRecipe generated = result.Data.Recipe;
             generated.Title = RecipeCardMapper.Sanitize(generated.Title);
