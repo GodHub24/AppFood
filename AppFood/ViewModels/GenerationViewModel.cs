@@ -184,11 +184,19 @@ namespace AppFood.ViewModels
                 return GenerationOperationResult.Fail(errorMessage);
             }
 
-            ApiResult<string> imageResult = ApiResult<string>.Fail("timeout");
-            Task completedImageTask = await Task.WhenAny(imageTask, Task.Delay(TimeSpan.FromSeconds(4)));
-            if (completedImageTask == imageTask)
+            ApiResult<string> imageResult;
+            try
             {
-                imageResult = await imageTask;
+                // Keep a single completion point for UX: recipe and image are prepared together.
+                imageResult = await imageTask.WaitAsync(TimeSpan.FromSeconds(12));
+            }
+            catch (TimeoutException)
+            {
+                imageResult = ApiResult<string>.Ok(ApiService.BuildFallbackRecipeImageUrl(imageQuery));
+            }
+            catch (Exception)
+            {
+                imageResult = ApiResult<string>.Ok(ApiService.BuildFallbackRecipeImageUrl(imageQuery));
             }
 
             string imageByTitle = imageResult.Success && !string.IsNullOrWhiteSpace(imageResult.Data)
