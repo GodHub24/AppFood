@@ -555,14 +555,9 @@ namespace AppFood.Services
                 return false;
             }
 
-            // For normal domain requests we keep strict platform validation.
-            if (isPinnedHost)
-            {
-                return sslPolicyErrors == SslPolicyErrors.None;
-            }
-
-            // Fallback path: we allow chain/name errors only for our known API host/certificate pair.
-            // This keeps app registration working on networks/devices with stale DNS or outdated trust stores.
+            // For our known API domain/IP we allow a controlled fallback when only TLS trust/name checks fail
+            // on old/strict client trust stores. Cert must still match pinned host, be in validity period,
+            // and be issued by the expected public CA.
             if (!CertificateMatchesPinnedApiHost(certificate))
             {
                 return false;
@@ -570,6 +565,15 @@ namespace AppFood.Services
 
             DateTime now = DateTime.UtcNow;
             if (now < certificate.NotBefore.ToUniversalTime() || now > certificate.NotAfter.ToUniversalTime())
+            {
+                return false;
+            }
+
+            SslPolicyErrors allowedErrors = isPinnedIp
+                ? SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch
+                : SslPolicyErrors.RemoteCertificateChainErrors;
+
+            if ((sslPolicyErrors & ~allowedErrors) != 0)
             {
                 return false;
             }
