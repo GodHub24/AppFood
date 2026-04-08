@@ -15,13 +15,50 @@
                 <Border Style="{StaticResource GlassCardStyle}"
                        Padding="22">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="NEW ACCOUNT"
+                        <Label Text="DELVIAN / SIGN UP"
                                FontSize="12"
                                FontAttributes="Bold"
                                TextColor="{StaticResource AccentLime}" />
+                        <Grid ColumnDefinitions="56,*"
+                              ColumnSpacing="12">
+                            <Border WidthRequest="56"
+                                    HeightRequest="56"
+                                    Padding="0"
+                                    StrokeThickness="0"
+                                    BackgroundColor="#E8F2DE"
+                                    StrokeShape="RoundRectangle 18">
+                                <Image Source="appicon.png"
+                                       WidthRequest="42"
+                                       HeightRequest="42"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center"
+                                       Aspect="AspectFill" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1"
+                                                 Spacing="2"
+                                                 VerticalOptions="Center">
+                                <Label Text="Регистрация Delvian"
+                                       FontSize="18"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource TextPrimary}" />
+                                <Label Text="Персональный профиль для AI-рецептов"
+                                       FontSize="13"
+                                       TextColor="{StaticResource TextSecondary}" />
+                            </VerticalStackLayout>
+                        </Grid>
                         <Label Text="Создайте профиль и персонализируйте AI-рецепты"
                                Style="{StaticResource HeroTitleStyle}"
-                               FontSize="31" />
+                               FontSize="28" />
+                        <Border Padding="10,6"
+                                StrokeThickness="0"
+                                HorizontalOptions="Start"
+                                BackgroundColor="#E7F1DD"
+                                StrokeShape="RoundRectangle 12">
+                            <Label Text="Шаг 1 из 1"
+                                   FontSize="12"
+                                   FontAttributes="Bold"
+                                   TextColor="#4F7B46" />
+                        </Border>
                         <Label Text="Заполните данные один раз. Дальше вход по ФИО и паролю, история генераций и персональные рекомендации."
                                FontSize="15"
                                LineHeight="1.35"
@@ -179,7 +216,7 @@
                         </Border>
 
                         <Button x:Name="ContinueButton"
-                                Text="Продолжить"
+                                Text="Создать аккаунт"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Clicked="OnContinueClicked" />
 
@@ -196,7 +233,7 @@
 
                 <Border Style="{StaticResource GlassCardStyle}"
                        Padding="14">
-                    <Label Text="Никнейм должен быть уникальным: 3–20 символов, буквы, цифры и подчёркивание."
+                    <Label Text="Никнейм: 3–20 символов (буквы, цифры, _). Пароль: минимум 10 символов, включая спецсимвол."
                            HorizontalTextAlignment="Center"
                            TextColor="{StaticResource TextSecondary}" />
                 </Border>

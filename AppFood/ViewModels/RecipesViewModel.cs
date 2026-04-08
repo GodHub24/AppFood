@@ -17,12 +17,11 @@ namespace AppFood.ViewModels
             ApiResult<List<CommunityRecipePost>> result = await _apiService.GetCommunityPostsAsync(filter);
             if (!result.Success || result.Data is null)
             {
-                List<RecipeCard> fallback = AppSession.GenerationHistory
-                    .Select(recipe => RecipeCardMapper.FromGeneratedRecipe(recipe, _apiService.NormalizeImageUrl))
-                    .OrderByDescending(card => card.CreatedAt)
-                    .ToList();
+                string message = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? "Не удалось загрузить рецепты с сервера."
+                    : result.ErrorMessage;
 
-                return RecipesLoadResult.Ok(fallback);
+                return RecipesLoadResult.Fail(message);
             }
 
             List<RecipeCard> cards = result.Data

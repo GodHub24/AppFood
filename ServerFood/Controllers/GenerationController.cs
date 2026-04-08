@@ -13,7 +13,7 @@ namespace ServerFood.Controllers
     [EnableRateLimiting("api")]
     public sealed class GenerationController : ControllerBase
     {
-        private const long MaxPhotoSizeBytes = 2 * 1024 * 1024;
+        private const long MaxPhotoSizeBytes = 15 * 1024 * 1024;
 
         private static readonly HashSet<string> AllowedImageContentTypes = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -30,6 +30,27 @@ namespace ServerFood.Controllers
         {
             _generationService = generationService;
             _logger = logger;
+        }
+
+        [HttpGet("recipe/image")]
+        [AllowAnonymous]
+        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { "dishName", "query" })]
+        public IActionResult GetRecipeImage([FromQuery] string? dishName, [FromQuery] string? query)
+        {
+            string? source = !string.IsNullOrWhiteSpace(dishName) ? dishName : query;
+            string normalized = InputSanitizer.Clean(source, 120);
+            if (string.IsNullOrWhiteSpace(normalized))
+            {
+                normalized = "delvian-recipe";
+            }
+
+            string seed = Uri.EscapeDataString(normalized.Trim().ToLowerInvariant().Replace(' ', '-'));
+            string imageUrl = $"https://picsum.photos/seed/{seed}/1024/768";
+
+            return Ok(new
+            {
+                imageUrl
+            });
         }
 
         [HttpPost("recipe")]

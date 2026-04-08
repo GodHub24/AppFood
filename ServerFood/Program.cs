@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.Sqlite;
@@ -24,10 +25,20 @@ AppPaths.EnsureFolders();
 SQLitePCL.Batteries_V2.Init();
 
 var builder = WebApplication.CreateBuilder(args);
+const long MaxPhotoUploadSizeBytes = 15 * 1024 * 1024;
+const int MaxPhotoUploadSizeMb = 15;
+
 builder.WebHost.UseUrls("http://0.0.0.0:5032");
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.Limits.MaxRequestBodySize = 2 * 1024 * 1024;
+    options.Limits.MaxRequestBodySize = MaxPhotoUploadSizeBytes;
+});
+
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = MaxPhotoUploadSizeBytes;
+    options.ValueLengthLimit = 8 * 1024;
+    options.MultipartHeadersLengthLimit = 16 * 1024;
 });
 
 builder.Logging.ClearProviders();
@@ -319,6 +330,10 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+app.Logger.LogInformation(
+    "StartupLimits PhotoUploadMaxSizeMb={PhotoUploadMaxSizeMb}",
+    MaxPhotoUploadSizeMb);
 
 using (IServiceScope scope = app.Services.CreateScope())
 {

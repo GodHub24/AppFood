@@ -5,6 +5,7 @@ namespace AppFood.Views
     public partial class SignInPage : ContentPage
     {
         private readonly ApiService _apiService = new();
+        private bool _isSubmitting;
 
         public SignInPage()
         {
@@ -27,6 +28,11 @@ namespace AppFood.Views
 
         private async void OnSignInClicked(object? sender, EventArgs e)
         {
+            if (_isSubmitting)
+            {
+                return;
+            }
+
             string login = FullNameEntry.Text?.Trim() ?? string.Empty;
             string password = PasswordEntry.Text ?? string.Empty;
 
@@ -42,27 +48,48 @@ namespace AppFood.Views
                 return;
             }
 
-            SignInResult result = await _apiService.SignInAsync(login, password);
-            if (!result.Success)
+            try
             {
-                await DisplayAlertAsync("Ошибка входа", result.Message, "ОК");
-                return;
+                SetBusy(true);
+
+                SignInResult result = await _apiService.SignInAsync(login, password);
+                if (!result.Success)
+                {
+                    await DisplayAlertAsync("Ошибка входа", result.Message, "ОК");
+                    return;
+                }
+
+                AppSession.SetCurrentUser(result.UserId, result.Nickname);
+                AppSession.SetProfile(result.Profile);
+
+                App.SetRootPage(new AppShell());
             }
-
-            AppSession.SetCurrentUser(result.UserId, result.Nickname);
-            AppSession.SetProfile(result.Profile);
-
-            await DisplayAlertAsync(
-                "Вход выполнен",
-                $"{result.Message}\n\nНикнейм: {result.Nickname}",
-                "ОК");
-
-            App.SetRootPage(new AppShell());
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Sign in flow failed: {ex}");
+                await DisplayAlertAsync(
+                    "Ошибка входа",
+                    "Не удалось выполнить вход. Проверьте подключение и повторите попытку.",
+                    "ОК");
+            }
+            finally
+            {
+                SetBusy(false);
+            }
         }
 
         private async void OnRegisterClicked(object? sender, EventArgs e)
         {
             await Navigation.PushAsync(new NewRegisterPage());
+        }
+
+        private void SetBusy(bool isBusy)
+        {
+            _isSubmitting = isBusy;
+            SignInButton.IsEnabled = !isBusy;
+            SignInButton.Text = isBusy ? "Входим..." : "Войти";
+            SignInBusyIndicator.IsVisible = isBusy;
+            SignInBusyIndicator.IsRunning = isBusy;
         }
     }
 }

@@ -47,6 +47,11 @@ namespace AppFood.Services
                     .ToList()
             };
 
+            if (string.IsNullOrWhiteSpace(card.ImageUrl))
+            {
+                card.ImageUrl = ApiService.BuildFallbackRecipeImageUrl(card.Title);
+            }
+
             card.RecipeKey = RecipeKeyHelper.Build(card);
             return card;
         }

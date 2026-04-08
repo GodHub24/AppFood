@@ -17,6 +17,13 @@ namespace AppFood.Services
             "www.api.delvian.ru"
         };
 
+        private static readonly string[] DefaultFallbackApiIps =
+        {
+            "84.201.186.200",
+            "51.250.117.126",
+            "51.250.116.98"
+        };
+
         private static readonly string[] FallbackApiIps =
             ResolveFallbackApiIps();
 
@@ -32,7 +39,7 @@ namespace AppFood.Services
         public ApiService()
         {
             _baseUrls = ResolveBaseUrls();
-            _httpClient = new HttpClient(CreateHttpHandler()) { Timeout = TimeSpan.FromSeconds(12) };
+            _httpClient = new HttpClient(CreateHttpHandler()) { Timeout = TimeSpan.FromSeconds(20) };
         }
 
         public async Task<(List<MetadataItem> diseases, List<MetadataItem> allergens)> GetMetadataAsync()
@@ -219,7 +226,7 @@ namespace AppFood.Services
 
             foreach (string endpoint in endpoints)
             {
-                ApiResult<JsonElement> result = await SendJsonAsync<JsonElement>(endpoint, HttpMethod.Get, body: null, requiresAuth: true);
+                ApiResult<JsonElement> result = await SendJsonAsync<JsonElement>(endpoint, HttpMethod.Get, body: null, requiresAuth: false);
                 if (!result.Success)
                 {
                     continue;
@@ -233,7 +240,17 @@ namespace AppFood.Services
                 }
             }
 
-            return ApiResult<string>.Fail("РќРµ СѓРґР°Р»РѕСЃСЊ РїРѕР»СѓС‡РёС‚СЊ РёР·РѕР±СЂР°Р¶РµРЅРёРµ.");
+            return ApiResult<string>.Ok(BuildFallbackRecipeImageUrl(dishName));
+        }
+
+        public static string BuildFallbackRecipeImageUrl(string? seedSource)
+        {
+            string normalizedSeed = string.IsNullOrWhiteSpace(seedSource)
+                ? "delvian-recipe"
+                : seedSource.Trim().ToLowerInvariant();
+
+            string safeSeed = Uri.EscapeDataString(normalizedSeed.Replace(' ', '-'));
+            return $"https://picsum.photos/seed/{safeSeed}/1024/768";
         }
 
         public string NormalizeImageUrl(string? rawImageUrl)
@@ -295,7 +312,7 @@ namespace AppFood.Services
         {
             Exception? lastTransportException = null;
 
-            foreach (string baseUrl in OrderedBaseUrls().Take(3))
+            foreach (string baseUrl in OrderedBaseUrls().Take(5))
             {
                 bool refreshed = false;
 
@@ -303,6 +320,8 @@ namespace AppFood.Services
                 {
                     using HttpRequestMessage request = buildRequest(baseUrl);
                     request.RequestUri = new Uri($"{baseUrl}/{relativePath}");
+                    request.Version = HttpVersion.Version11;
+                    request.VersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
                     request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                     ApplyPinnedHostHeaderIfIpFallback(request);
 
@@ -563,14 +582,14 @@ namespace AppFood.Services
         private static string[] ResolveFallbackApiIps()
         {
             string? raw = Environment.GetEnvironmentVariable("APPFOOD_API_FALLBACK_IPS");
-            if (string.IsNullOrWhiteSpace(raw))
-            {
-                return Array.Empty<string>();
-            }
 
-            return raw
-                .Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(value => !string.IsNullOrWhiteSpace(value))
+            IEnumerable<string> configured = string.IsNullOrWhiteSpace(raw)
+                ? Enumerable.Empty<string>()
+                : raw.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Where(value => !string.IsNullOrWhiteSpace(value));
+
+            return configured
+                .Concat(DefaultFallbackApiIps)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
         }
@@ -590,6 +609,18 @@ namespace AppFood.Services
             AddIfValue(names, certificate.GetNameInfo(X509NameType.DnsName, false));
             AddIfValue(names, certificate.GetNameInfo(X509NameType.DnsFromAlternativeName, false));
             AddIfValue(names, certificate.GetNameInfo(X509NameType.SimpleName, false));
+            AddIfValue(names, certificate.GetNameInfo(X509NameType.DnsName, true));
+            AddIfValue(names, certificate.GetNameInfo(X509NameType.DnsFromAlternativeName, true));
+            AddIfValue(names, certificate.GetNameInfo(X509NameType.SimpleName, true));
+
+            string subject = certificate.Subject ?? string.Empty;
+            foreach (string host in PinnedApiHosts)
+            {
+                if (subject.Contains($"CN={host}", StringComparison.OrdinalIgnoreCase))
+                {
+                    names.Add(host);
+                }
+            }
 
             return PinnedApiHosts.Any(host => names.Contains(host));
         }
@@ -657,6 +688,21 @@ namespace AppFood.Services
                 return null;
             }
 
+            if (raw.Contains("413 Request Entity Too Large", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Фотография слишком большая. Выберите файл до 15 МБ и повторите попытку.";
+            }
+
+            if (raw.Contains("502 Bad Gateway", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Сервер временно недоступен. Попробуйте ещё раз через несколько секунд.";
+            }
+
+            if (LooksLikeHtml(raw))
+            {
+                return "Сервер вернул нестандартный ответ. Проверьте подключение и повторите попытку.";
+            }
+
             try
             {
                 using JsonDocument doc = JsonDocument.Parse(raw);
@@ -676,6 +722,15 @@ namespace AppFood.Services
             }
 
             return SanitizeClientMessage(raw.Trim().Trim('"'));
+        }
+
+        private static bool LooksLikeHtml(string raw)
+        {
+            string sample = raw.TrimStart();
+            return sample.StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) ||
+                   sample.StartsWith("<html", StringComparison.OrdinalIgnoreCase) ||
+                   sample.StartsWith("<head", StringComparison.OrdinalIgnoreCase) ||
+                   sample.StartsWith("<body", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string? TryNormalizeBaseUrl(string? raw)

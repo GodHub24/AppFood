@@ -15,7 +15,7 @@
                 <Border Style="{StaticResource GlassCardStyle}"
                        Padding="22">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="APPFOOD AI / AUTH"
+                        <Label Text="DELVIAN / AUTH"
                                FontSize="12"
                                FontAttributes="Bold"
                                TextColor="{StaticResource AccentLime}" />
@@ -32,6 +32,34 @@
                 <Border Style="{StaticResource FloatingCardStyle}"
                        Padding="22">
                     <VerticalStackLayout Spacing="14">
+                        <Grid ColumnDefinitions="56,*"
+                              ColumnSpacing="12">
+                            <Border WidthRequest="56"
+                                    HeightRequest="56"
+                                    Padding="0"
+                                    StrokeThickness="0"
+                                    BackgroundColor="#E8F2DE"
+                                    StrokeShape="RoundRectangle 18">
+                                <Image Source="appicon.png"
+                                       WidthRequest="42"
+                                       HeightRequest="42"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center"
+                                       Aspect="AspectFill" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1"
+                                                 Spacing="1"
+                                                 VerticalOptions="Center">
+                                <Label Text="Ваш аккаунт Delvian"
+                                       FontSize="18"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource TextPrimary}" />
+                                <Label Text="Доступ к генерации, истории и профилю"
+                                       FontSize="13"
+                                       TextColor="{StaticResource TextSecondary}" />
+                            </VerticalStackLayout>
+                        </Grid>
+
                         <Label Text="Email / Никнейм / ФИО"
                                FontAttributes="Bold"
                                TextColor="{StaticResource TextSecondary}" />
@@ -45,9 +73,15 @@
                                Placeholder="Введите пароль"
                                IsPassword="True" />
 
-                        <Button Text="Войти"
+                        <Button x:Name="SignInButton"
+                                Text="Войти"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Clicked="OnSignInClicked" />
+
+                        <ActivityIndicator x:Name="SignInBusyIndicator"
+                                           IsVisible="False"
+                                           IsRunning="False"
+                                           HorizontalOptions="Center" />
 
                         <Button Text="Новая регистрация"
                                 Style="{StaticResource SecondaryButtonStyle}"

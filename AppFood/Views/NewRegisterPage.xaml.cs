@@ -338,11 +338,6 @@ namespace AppFood.Views
                     Diseases = newUser.Diseases.ToList()
                 });
 
-                await DisplayAlertAsync(
-                    "Регистрация завершена",
-                    $"{result.Message}\n\nНикнейм: {result.Nickname}",
-                    "ОК");
-
                 App.SetRootPage(new AppShell());
             }
             catch (Exception ex)
@@ -373,7 +368,7 @@ namespace AppFood.Views
         {
             _isSubmitting = isBusy;
             ContinueButton.IsEnabled = !isBusy;
-            ContinueButton.Text = isBusy ? "Отправка..." : "Продолжить";
+            ContinueButton.Text = isBusy ? "Создаём..." : "Создать аккаунт";
             RegisterBusyIndicator.IsVisible = isBusy;
             RegisterBusyIndicator.IsRunning = isBusy;
         }

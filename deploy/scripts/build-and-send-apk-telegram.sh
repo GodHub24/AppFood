@@ -6,6 +6,8 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 BOT_TOKEN="${BOT_TOKEN:-}"
 CHAT_ID="${CHAT_ID:-}"
+BOT_TOKEN="$(printf '%s' "${BOT_TOKEN}" | tr -d '\r\n[:space:]')"
+CHAT_ID="$(printf '%s' "${CHAT_ID}" | tr -d '\r\n[:space:]')"
 
 if [[ -z "${BOT_TOKEN}" ]]; then
   echo "BOT_TOKEN is required."
@@ -51,6 +53,9 @@ echo "[2/4] Publishing signed arm64 APK..."
 dotnet publish AppFood/AppFood.csproj -c Release -f net10.0-android -r android-arm64 --no-restore \
   -p:AndroidPackageFormats=apk \
   -p:RuntimeIdentifier=android-arm64 \
+  -p:RuntimeIdentifiers=android-arm64 \
+  -p:DebugType=None \
+  -p:DebugSymbols=false \
   -p:AndroidKeyStore=true \
   -p:AndroidSigningKeyStore="${KS_FILE}" \
   -p:AndroidSigningStorePass="${STORE_PASS}" \

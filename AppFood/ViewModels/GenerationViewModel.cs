@@ -181,16 +181,11 @@ namespace AppFood.ViewModels
 
             if (!result.Success || result.Data is null)
             {
-                GeneratedRecipe offline = BuildOfflineRecipeAsync(form, imageByTitle);
-                AppSession.AddGeneratedRecipe(offline);
+                string errorMessage = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? "Не удалось получить рецепт от сервера. Проверьте подключение и повторите попытку."
+                    : result.ErrorMessage;
 
-                string fallbackMessage = isAdaptiveRequest
-                    ? "Сеть недоступна. Показан локально адаптированный рецепт под ваши ограничения."
-                    : "Сервер временно недоступен. Показан локально сгенерированный рецепт.";
-
-                return GenerationOperationResult.Ok(
-                    RecipeCardMapper.FromGeneratedRecipe(offline, _apiService.NormalizeImageUrl),
-                    fallbackMessage);
+                return GenerationOperationResult.Fail(errorMessage);
             }
 
             GeneratedRecipe generated = result.Data.Recipe;
@@ -200,6 +195,10 @@ namespace AppFood.ViewModels
             generated.ImageUrl = !string.IsNullOrWhiteSpace(imageByTitle)
                 ? imageByTitle
                 : _apiService.NormalizeImageUrl(generated.ImageUrl);
+            if (string.IsNullOrWhiteSpace(generated.ImageUrl))
+            {
+                generated.ImageUrl = ApiService.BuildFallbackRecipeImageUrl(generated.Title);
+            }
             generated.Vitamins = RecipeCardMapper.Sanitize(generated.Vitamins);
             generated.MacroElements = RecipeCardMapper.Sanitize(generated.MacroElements);
             generated.MicroElements = RecipeCardMapper.Sanitize(generated.MicroElements);
@@ -229,64 +228,6 @@ namespace AppFood.ViewModels
             return GenerationOperationResult.Ok(
                 RecipeCardMapper.FromGeneratedRecipe(generated, _apiService.NormalizeImageUrl),
                 successMessage);
-        }
-
-        private GeneratedRecipe BuildOfflineRecipeAsync(GenerationFormInput form, string imageByTitle)
-        {
-            string title = string.IsNullOrWhiteSpace(form.DishName)
-                ? "Домашний рецепт"
-                : form.DishName.Trim();
-
-            string include = string.IsNullOrWhiteSpace(form.IncludeProducts)
-                ? "базовые продукты"
-                : form.IncludeProducts.Trim();
-            string exclude = string.IsNullOrWhiteSpace(form.ExcludeProducts)
-                ? "без ограничений"
-                : form.ExcludeProducts.Trim();
-
-            List<string> ingredients = new()
-            {
-                $"{include}",
-                "Соль — по вкусу",
-                "Перец — по вкусу",
-                "Растительное масло — 1 ст. л."
-            };
-
-            List<string> steps = new()
-            {
-                "Подготовьте рабочее место и все ингредиенты. Заранее взвесьте и разложите продукты, чтобы готовить без спешки.",
-                "Промойте и нарежьте ингредиенты удобными кусочками. Однотипная нарезка нужна, чтобы продукты прогрелись равномерно.",
-                "Разогрейте сковороду или сотейник на среднем огне, добавьте немного масла и начните обжарку более плотных ингредиентов.",
-                "Добавьте остальные продукты, перемешайте и готовьте до мягкости. При необходимости подливайте немного воды, чтобы блюдо не пересушилось.",
-                "Посолите и приправьте в конце приготовления. Попробуйте и скорректируйте вкус перед подачей.",
-                "Подавайте горячим. При желании добавьте свежую зелень или соус, чтобы усилить вкус и аромат."
-            };
-
-            return new GeneratedRecipe
-            {
-                Title = title,
-                AuthorName = string.IsNullOrWhiteSpace(AppSession.CurrentNickname) ? "AppFood AI" : AppSession.CurrentNickname,
-                Description = $"Режим офлайн. Рецепт составлен с учетом: добавить — {include}; исключить — {exclude}.",
-                ImageUrl = imageByTitle,
-                Price = form.CostBudget,
-                Proteins = Math.Max(1, form.Proteins),
-                Fats = Math.Max(1, form.Fats),
-                Carbs = Math.Max(1, form.Carbs),
-                Fiber = Math.Max(1, form.Fiber),
-                Calories = Math.Max(100, form.Calories),
-                MealType = form.MealType,
-                Portions = Math.Max(1, form.Portions),
-                Vitamins = string.IsNullOrWhiteSpace(form.Vitamins)
-                    ? string.Join(", ", _vitamins)
-                    : form.Vitamins.Trim(),
-                MacroElements = form.MacroMarker,
-                MicroElements = form.MicroMarker,
-                CookingTimeMinutes = Math.Max(1, form.CookingTimeMinutes),
-                SatietyIndex = Math.Max(1, form.SatietyIndex),
-                Workout = form.WorkoutStage,
-                Ingredients = ingredients,
-                Steps = steps
-            };
         }
 
         public static RecipeCard ToRecipeCard(GeneratedRecipe recipe)
