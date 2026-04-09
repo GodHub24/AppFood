@@ -332,7 +332,8 @@ namespace AppFood.Services
                         bool attached = await AttachAuthorizationAsync(baseUrl, request);
                         if (!attached)
                         {
-                            return ApiResult<T>.Fail("Требуется вход в аккаунт.");
+                            AppSession.ClearSession();
+                            return ApiResult<T>.Fail("Сессия истекла. Войдите в аккаунт снова.");
                         }
                     }
 

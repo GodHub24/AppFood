@@ -150,6 +150,18 @@ namespace AppFood.ViewModels
                    message.Contains("недоступно из-за болезни", StringComparison.OrdinalIgnoreCase);
         }
 
+        public static bool IsAuthRequiredMessage(string? message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                return false;
+            }
+
+            return message.Contains("Сессия истекла", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("Требуется вход", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("войдите в аккаунт", StringComparison.OrdinalIgnoreCase);
+        }
+
         private async Task<GenerationOperationResult> GenerateRecipeCoreAsync(GenerationFormInput form, bool isAdaptiveRequest)
         {
             if (AppSession.CurrentUserId <= 0)

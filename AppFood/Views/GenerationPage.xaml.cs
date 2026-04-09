@@ -416,6 +416,22 @@ namespace AppFood.Views
 
             if (!result.Success || result.Recipe is null)
             {
+                if (GenerationViewModel.IsAuthRequiredMessage(result.Message))
+                {
+                    bool shouldSignIn = await DisplayAlertAsync(
+                        "Требуется вход",
+                        "Сессия истекла. Войдите в аккаунт снова, чтобы продолжить генерацию.",
+                        "Войти",
+                        "Отмена");
+
+                    if (shouldSignIn)
+                    {
+                        App.SetRootPage(new NavigationPage(new SignInPage()));
+                    }
+
+                    return;
+                }
+
                 if (GenerationViewModel.IsHealthRestrictionMessage(result.Message))
                 {
                     bool shouldAdapt = await DisplayAlertAsync(
