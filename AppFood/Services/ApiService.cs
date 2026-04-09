@@ -927,7 +927,13 @@ namespace AppFood.Services
 
             if (LooksLikeUtf8Mojibake(cleaned))
             {
-                return "Сервер вернул нечитаемый ответ. Проверьте подключение и повторите попытку.";
+                string decoded = TryDecodeMojibake(cleaned);
+                if (!string.IsNullOrWhiteSpace(decoded) && !LooksLikeUtf8Mojibake(decoded))
+                {
+                    return decoded.Length <= 300 ? decoded : decoded[..300];
+                }
+
+                return "AI-сервис вернул неполный ответ. Попробуйте сгенерировать ещё раз.";
             }
 
             return cleaned.Length <= 300 ? cleaned : cleaned[..300];
@@ -950,6 +956,26 @@ namespace AppFood.Services
             }
 
             return suspiciousChars >= 8;
+        }
+
+        private static string TryDecodeMojibake(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                Encoding cp1251 = Encoding.GetEncoding(1251);
+                byte[] bytes = cp1251.GetBytes(value);
+                return Encoding.UTF8.GetString(bytes).Trim();
+            }
+            catch
+            {
+                return string.Empty;
+            }
         }
 
         private static List<MetadataItem> DefaultDiseases() => new()
