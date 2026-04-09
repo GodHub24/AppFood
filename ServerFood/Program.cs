@@ -157,7 +157,11 @@ builder.Services.AddHttpClient("GigaChat", client =>
     {
         HttpClientHandler handler = new();
 
-        HashSet<string> gigaChatHosts = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> gigaChatHosts = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "ngw.devices.sberbank.ru",
+            "gigachat.devices.sberbank.ru"
+        };
         if (Uri.TryCreate(builder.Configuration["GigaChat:OAuthUrl"], UriKind.Absolute, out Uri? oauthUri))
         {
             gigaChatHosts.Add(oauthUri.Host);
