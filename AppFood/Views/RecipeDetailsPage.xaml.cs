@@ -1,6 +1,7 @@
 ﻿using AppFood.Models;
 using AppFood.Services;
 using Microsoft.Maui.Controls.Shapes;
+using System.Text.RegularExpressions;
 
 namespace AppFood.Views
 {
@@ -476,6 +477,18 @@ namespace AppFood.Views
                     string amount = value[(index + separator.Length)..].Trim();
                     return (title, amount);
                 }
+            }
+
+            Match amountAtEnd = Regex.Match(
+                value,
+                @"^(?<title>.+?)\s+(?<amount>\d+[.,]?\d*\s?(г|гр|кг|мл|л|шт\.?|ч\.л\.?|ст\.л\.?|зубчик(а|ов)?|пучок|щепотка|стакан(а|ов)?|ломтик(а|ов)?|по вкусу))$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+            if (amountAtEnd.Success)
+            {
+                string parsedTitle = amountAtEnd.Groups["title"].Value.Trim();
+                string parsedAmount = amountAtEnd.Groups["amount"].Value.Trim();
+                return (parsedTitle, parsedAmount);
             }
 
             return (value.Trim(), string.Empty);

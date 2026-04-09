@@ -1,6 +1,7 @@
 ﻿using AppFood.Factories;
 using AppFood.Models;
 using AppFood.Services;
+using System.Text.RegularExpressions;
 
 namespace AppFood.ViewModels
 {
@@ -239,6 +240,14 @@ namespace AppFood.ViewModels
                 .Select(RecipeCardMapper.Sanitize)
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .ToList();
+
+            if (string.IsNullOrWhiteSpace(generated.Title))
+            {
+                generated.Title = BuildFallbackTitle(request);
+            }
+
+            generated.Ingredients = EnsureIngredientAmounts(generated.Ingredients);
+            generated.Steps = EnsureRecipeSteps(generated);
 
             string? postValidationError = ValidateHealthRestrictionsAfterGeneration(generated);
             if (!string.IsNullOrWhiteSpace(postValidationError))
@@ -608,6 +617,108 @@ namespace AppFood.ViewModels
             }
 
             return "Авторский рецепт";
+        }
+
+        private static string BuildFallbackTitle(RecipeGenerationRequest request)
+        {
+            if (!string.IsNullOrWhiteSpace(request.DishName))
+            {
+                return request.DishName;
+            }
+
+            if (request.DishTypes.Count > 0 && !string.IsNullOrWhiteSpace(request.DishTypes[0]))
+            {
+                return $"{request.DishTypes[0]} от Delvian";
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.MealType) &&
+                !string.Equals(request.MealType, "Любой", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"{request.MealType} от Delvian";
+            }
+
+            return "Авторский рецепт от Delvian";
+        }
+
+        private static List<string> EnsureIngredientAmounts(List<string> ingredients)
+        {
+            if (ingredients.Count == 0)
+            {
+                return ingredients;
+            }
+
+            return ingredients
+                .Select(NormalizeIngredientAmount)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private static string NormalizeIngredientAmount(string ingredient)
+        {
+            string value = RecipeCardMapper.Sanitize(ingredient);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            if (Regex.IsMatch(value, @"\d+\s?(г|гр|кг|мл|л|шт\.?|ч\.л\.?|ст\.л\.?)", RegexOptions.IgnoreCase))
+            {
+                return value;
+            }
+
+            if (value.Contains("по вкусу", StringComparison.OrdinalIgnoreCase))
+            {
+                return value.Contains('—') ? value : $"{value} — по вкусу";
+            }
+
+            string lower = value.ToLowerInvariant();
+            if (lower.Contains("вода", StringComparison.Ordinal) ||
+                lower.Contains("молок", StringComparison.Ordinal) ||
+                lower.Contains("бульон", StringComparison.Ordinal) ||
+                lower.Contains("сок", StringComparison.Ordinal))
+            {
+                return $"{value} — 200 мл";
+            }
+
+            if (lower.Contains("яйц", StringComparison.Ordinal) ||
+                lower.Contains("помидор", StringComparison.Ordinal) ||
+                lower.Contains("лук", StringComparison.Ordinal) ||
+                lower.Contains("огур", StringComparison.Ordinal) ||
+                lower.Contains("картоф", StringComparison.Ordinal))
+            {
+                return $"{value} — 1 шт.";
+            }
+
+            return $"{value} — 100 г";
+        }
+
+        private static List<string> EnsureRecipeSteps(GeneratedRecipe recipe)
+        {
+            if (recipe.Steps.Count > 0)
+            {
+                return recipe.Steps;
+            }
+
+            List<string> stepsFromDescription = RecipeCardMapper.Sanitize(recipe.Description)
+                .Split(new[] { '\n', ';', '.', '!' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(value => Regex.Replace(value, @"^\s*(\d+[).:-]\s*|[-•*]\s*)", string.Empty))
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Take(6)
+                .ToList();
+
+            if (stepsFromDescription.Count > 0)
+            {
+                return stepsFromDescription;
+            }
+
+            return new List<string>
+            {
+                "Подготовьте ингредиенты.",
+                "Смешайте и доведите блюдо до готовности.",
+                "Подавайте блюдо в горячем виде."
+            };
         }
 
         private static List<string> SplitTerms(string? raw)

@@ -43,8 +43,8 @@ namespace AppFood.Views
             "После тренировки"
         };
 
-        private readonly HashSet<string> _selectedMealTypes = new(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _selectedDishTypes = new(StringComparer.OrdinalIgnoreCase);
+        private string _selectedMealType = string.Empty;
+        private string _selectedDishType = string.Empty;
 
         private RecipeSortMode _sortMode = RecipeSortMode.Popular;
         private string _includeIngredientFilter = string.Empty;
@@ -205,16 +205,16 @@ namespace AppFood.Views
                     recipe.Ingredients.Any(item => item.Contains(query, StringComparison.OrdinalIgnoreCase)));
             }
 
-            if (_selectedMealTypes.Count > 0)
+            if (!string.IsNullOrWhiteSpace(_selectedMealType))
             {
                 queryResult = queryResult.Where(recipe =>
-                    _selectedMealTypes.Any(meal => recipe.MealType.Contains(meal, StringComparison.OrdinalIgnoreCase)));
+                    recipe.MealType.Contains(_selectedMealType, StringComparison.OrdinalIgnoreCase));
             }
 
-            if (_selectedDishTypes.Count > 0)
+            if (!string.IsNullOrWhiteSpace(_selectedDishType))
             {
                 queryResult = queryResult.Where(recipe =>
-                    _selectedDishTypes.Any(dish => IsMatchingDishType(recipe, dish)));
+                    IsMatchingDishType(recipe, _selectedDishType));
             }
 
             queryResult = queryResult.Where(recipe =>
@@ -407,8 +407,8 @@ namespace AppFood.Views
 
         private void OnResetFiltersClicked(object? sender, EventArgs e)
         {
-            _selectedMealTypes.Clear();
-            _selectedDishTypes.Clear();
+            _selectedMealType = string.Empty;
+            _selectedDishType = string.Empty;
 
             _includeIngredientFilter = string.Empty;
             _excludeIngredientFilter = string.Empty;
@@ -560,7 +560,7 @@ namespace AppFood.Views
             MealTypeFiltersContainer.Children.Clear();
             foreach (string value in _mealTypes)
             {
-                bool isSelected = _selectedMealTypes.Contains(value);
+                bool isSelected = value.Equals(_selectedMealType, StringComparison.OrdinalIgnoreCase);
                 Button chip = BuildFilterChip(value, isSelected, OnMealTypeFilterClicked);
                 MealTypeFiltersContainer.Children.Add(chip);
             }
@@ -571,7 +571,7 @@ namespace AppFood.Views
             DishTypeFiltersContainer.Children.Clear();
             foreach (string value in _dishTypes)
             {
-                bool isSelected = _selectedDishTypes.Contains(value);
+                bool isSelected = value.Equals(_selectedDishType, StringComparison.OrdinalIgnoreCase);
                 Button chip = BuildFilterChip(value, isSelected, OnDishTypeFilterClicked);
                 DishTypeFiltersContainer.Children.Add(chip);
             }
@@ -583,7 +583,7 @@ namespace AppFood.Views
             for (int index = 0; index < _quickDishTypeFilters.Length; index++)
             {
                 (string label, string dishType) = _quickDishTypeFilters[index];
-                bool isSelected = _selectedDishTypes.Contains(dishType);
+                bool isSelected = dishType.Equals(_selectedDishType, StringComparison.OrdinalIgnoreCase);
                 Button chip = BuildQuickDishTypeChip(label, dishType, isSelected);
                 Grid.SetRow(chip, 0);
                 Grid.SetColumn(chip, index);
@@ -621,16 +621,16 @@ namespace AppFood.Views
             Button chip = new()
             {
                 Text = label,
-                FontSize = 31,
-                WidthRequest = 72,
-                HeightRequest = 72,
-                CornerRadius = 36,
+                FontSize = 32,
+                WidthRequest = 78,
+                HeightRequest = 78,
+                CornerRadius = 39,
                 Padding = 0,
                 HorizontalOptions = LayoutOptions.Center,
                 VerticalOptions = LayoutOptions.Center,
-                BackgroundColor = isSelected ? Color.FromArgb("#E5F2D7") : Color.FromArgb("#F7F8F4"),
-                BorderColor = isSelected ? Color.FromArgb("#9ABE78") : Color.FromArgb("#CDD4C8"),
-                BorderWidth = 1.6,
+                BackgroundColor = isSelected ? Color.FromArgb("#E5F2D7") : Color.FromArgb("#FFFFFF"),
+                BorderColor = isSelected ? Color.FromArgb("#8AB569") : Color.FromArgb("#D5DBD0"),
+                BorderWidth = 2.2,
                 TextColor = isSelected ? Color.FromArgb("#4F7B46") : Color.FromArgb("#4B5450")
             };
 
@@ -638,7 +638,7 @@ namespace AppFood.Views
             {
                 Brush = Color.FromArgb("#18000000"),
                 Offset = new Point(0, 2),
-                Radius = 8,
+                Radius = 6,
                 Opacity = 1
             };
 
@@ -659,14 +659,9 @@ namespace AppFood.Views
                 return;
             }
 
-            if (_selectedDishTypes.Contains(dishType))
-            {
-                _selectedDishTypes.Remove(dishType);
-            }
-            else
-            {
-                _selectedDishTypes.Add(dishType);
-            }
+            _selectedDishType = _selectedDishType.Equals(dishType, StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : dishType;
 
             RenderDishTypeFilterChips();
             RenderQuickDishTypeChips();
@@ -680,14 +675,9 @@ namespace AppFood.Views
                 return;
             }
 
-            if (_selectedMealTypes.Contains(value))
-            {
-                _selectedMealTypes.Remove(value);
-            }
-            else
-            {
-                _selectedMealTypes.Add(value);
-            }
+            _selectedMealType = _selectedMealType.Equals(value, StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : value;
 
             RenderMealTypeFilterChips();
             ApplySearchAndSort();
@@ -700,14 +690,9 @@ namespace AppFood.Views
                 return;
             }
 
-            if (_selectedDishTypes.Contains(value))
-            {
-                _selectedDishTypes.Remove(value);
-            }
-            else
-            {
-                _selectedDishTypes.Add(value);
-            }
+            _selectedDishType = _selectedDishType.Equals(value, StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : value;
 
             RenderDishTypeFilterChips();
             RenderQuickDishTypeChips();
@@ -738,12 +723,23 @@ namespace AppFood.Views
 
         private static bool IsMatchingDishType(RecipeCard recipe, string dishType)
         {
-            string text = $"{recipe.Title} {recipe.Description} {recipe.MealType}".ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(dishType))
+            {
+                return true;
+            }
+
+            if (ContainsText(recipe.MacroElements, dishType) || ContainsText(recipe.MicroElements, dishType))
+            {
+                return true;
+            }
+
+            string text = $"{recipe.Title} {recipe.Description} {recipe.MealType} {recipe.MacroElements} {recipe.MicroElements} {string.Join(' ', recipe.Ingredients)}"
+                .ToLowerInvariant();
 
             return dishType switch
             {
                 "Первые блюда" => ContainsAny(text, "суп", "борщ", "щи", "уха", "бульон", "рамен"),
-                "Вторые блюда" => ContainsAny(text, "котлет", "паста", "куриц", "мяс", "рыб", "рагу", "плов", "гарнир"),
+                "Вторые блюда" => ContainsAny(text, "котлет", "паста", "куриц", "мяс", "рыб", "рагу", "плов", "стейк"),
                 "Салаты" => ContainsAny(text, "салат", "цезарь", "оливье", "винегрет", "табуле"),
                 "Закуски" => ContainsAny(text, "закуск", "брускет", "канапе", "намазк", "снэк", "бутерброд"),
                 "Выпечка" => ContainsAny(text, "выпеч", "пирог", "булоч", "кекс", "печенье", "хлеб", "лаваш"),

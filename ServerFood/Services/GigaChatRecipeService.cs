@@ -323,6 +323,11 @@ namespace ServerFood.Services
                 string json = ExtractJson(modelContent);
                 using JsonDocument document = JsonDocument.Parse(json);
                 root = SelectPayloadRoot(document.RootElement).Clone();
+
+                if (TryExtractRecipePayloadFromCompletionEnvelope(root, out JsonElement payloadRoot))
+                {
+                    root = payloadRoot;
+                }
             }
             catch (JsonException)
             {
@@ -373,11 +378,13 @@ namespace ServerFood.Services
                 ingredientsRaw,
                 maxItems: 100,
                 maxItemLength: 160);
+            ingredients = NormalizeIngredientsWithAmounts(ingredients);
 
             List<string> stepsRaw = GetStringList(
                 root,
                 "steps", "instructions", "method", "recipeSteps",
                 "stepsText", "instructionsText", "recipeText",
+                "recipe", "instruction", "preparation",
                 "шаги", "приготовление");
 
             if (stepsRaw.Count == 0 && !string.IsNullOrWhiteSpace(description))
@@ -397,10 +404,16 @@ namespace ServerFood.Services
                 stepsRaw.Add("Подавайте блюдо и при необходимости скорректируйте вкус.");
             }
 
-            List<string> steps = InputSanitizer.CleanList(
+            List<string> steps = NormalizeSteps(InputSanitizer.CleanList(
                 stepsRaw,
                 maxItems: 100,
-                maxItemLength: 300);
+                maxItemLength: 300));
+            if (steps.Count == 0)
+            {
+                steps.Add("Подготовьте ингредиенты.");
+                steps.Add("Смешайте ингредиенты и приготовьте блюдо до готовности.");
+                steps.Add("Подавайте блюдо и при необходимости скорректируйте вкус.");
+            }
 
             return new GeneratedRecipeDto
             {
@@ -435,15 +448,16 @@ namespace ServerFood.Services
                 SplitNaturalList(request.IncludeProducts).Concat(request.FridgeProducts).ToList(),
                 maxItems: 100,
                 maxItemLength: 160);
+            ingredients = NormalizeIngredientsWithAmounts(ingredients);
             if (ingredients.Count == 0)
             {
                 ingredients.Add("Ингредиенты уточняются по описанию блюда.");
             }
 
-            List<string> steps = InputSanitizer.CleanList(
+            List<string> steps = NormalizeSteps(InputSanitizer.CleanList(
                 SplitNaturalList(modelContent),
                 maxItems: 100,
-                maxItemLength: 300);
+                maxItemLength: 300));
             if (steps.Count == 0)
             {
                 steps.Add("Подготовьте ингредиенты.");
@@ -498,6 +512,55 @@ namespace ServerFood.Services
             return root;
         }
 
+        private static bool TryExtractRecipePayloadFromCompletionEnvelope(JsonElement root, out JsonElement payload)
+        {
+            payload = default;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            if (!TryGetProperty(root, out JsonElement choices, "choices") || choices.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            JsonElement firstChoice = choices.EnumerateArray().FirstOrDefault();
+            if (firstChoice.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            if (!TryGetProperty(firstChoice, out JsonElement message, "message") || message.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            if (!TryGetProperty(message, out JsonElement contentElement, "content") ||
+                contentElement.ValueKind != JsonValueKind.String)
+            {
+                return false;
+            }
+
+            string? content = contentElement.GetString();
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                return false;
+            }
+
+            try
+            {
+                string contentJson = ExtractJson(content);
+                using JsonDocument nested = JsonDocument.Parse(contentJson);
+                payload = SelectPayloadRoot(nested.RootElement).Clone();
+                return true;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
         private static string BuildPrompt(RecipeGenerationRequest request)
         {
             StringBuilder sb = new();
@@ -526,6 +589,8 @@ namespace ServerFood.Services
             }
 
             sb.AppendLine($"Satiety index: {request.SatietyIndex}");
+            sb.AppendLine("Each ingredient must include quantity and unit (г, мл, шт., ч.л., ст.л. or 'по вкусу').");
+            sb.AppendLine("Provide at least 4 clear cooking steps.");
             sb.AppendLine("Return JSON with title, imageUrl, ingredients, steps and nutrition fields.");
             return sb.ToString();
         }
@@ -593,6 +658,161 @@ namespace ServerFood.Services
                 : seedSource.Trim().ToLowerInvariant();
 
             return $"https://picsum.photos/seed/{Uri.EscapeDataString(safeSeed.Replace(' ', '-'))}/1024/768";
+        }
+
+        private static List<string> NormalizeIngredientsWithAmounts(List<string> ingredients)
+        {
+            return ingredients
+                .Select(NormalizeIngredientWithAmount)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(100)
+                .ToList();
+        }
+
+        private static string NormalizeIngredientWithAmount(string raw)
+        {
+            string value = InputSanitizer.Clean(raw, 160);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            if (TrySplitIngredient(value, out string titleWithAmount, out string amount))
+            {
+                return $"{titleWithAmount} — {amount}";
+            }
+
+            string title = value.Trim(' ', ',', '.', ';', ':');
+            string inferredAmount = InferIngredientAmount(title);
+            return $"{title} — {inferredAmount}";
+        }
+
+        private static bool TrySplitIngredient(string value, out string title, out string amount)
+        {
+            title = string.Empty;
+            amount = string.Empty;
+
+            string[] separators = { " — ", " - ", " – ", ": ", " = " };
+            foreach (string separator in separators)
+            {
+                int separatorIndex = value.IndexOf(separator, StringComparison.Ordinal);
+                if (separatorIndex <= 0)
+                {
+                    continue;
+                }
+
+                string parsedTitle = value[..separatorIndex].Trim();
+                string parsedAmount = value[(separatorIndex + separator.Length)..].Trim();
+                if (string.IsNullOrWhiteSpace(parsedTitle) || string.IsNullOrWhiteSpace(parsedAmount))
+                {
+                    continue;
+                }
+
+                title = parsedTitle;
+                amount = parsedAmount;
+                return true;
+            }
+
+            Match match = Regex.Match(
+                value,
+                @"^(?<title>.+?)\s+(?<amount>\d+[.,]?\d*\s?(г|гр|кг|мл|л|шт\.?|ч\.л\.?|ст\.л\.?|зубчик(а|ов)?|пучок|щепотка|стакан(а|ов)?|ломтик(а|ов)?))$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+            if (!match.Success)
+            {
+                return false;
+            }
+
+            string parsedTitleFromTail = match.Groups["title"].Value.Trim();
+            string parsedAmountFromTail = match.Groups["amount"].Value.Trim();
+            if (string.IsNullOrWhiteSpace(parsedTitleFromTail) || string.IsNullOrWhiteSpace(parsedAmountFromTail))
+            {
+                return false;
+            }
+
+            title = parsedTitleFromTail;
+            amount = parsedAmountFromTail;
+            return true;
+        }
+
+        private static string InferIngredientAmount(string ingredientTitle)
+        {
+            string normalized = ingredientTitle.ToLowerInvariant();
+            if (normalized.Contains("по вкусу", StringComparison.OrdinalIgnoreCase))
+            {
+                return "по вкусу";
+            }
+
+            string[] countableHints =
+            {
+                "яйц", "помидор", "томат", "огур", "яблок", "банан", "лук", "морков",
+                "перец", "картоф", "зубчик", "шампиньон", "гриб", "авокадо"
+            };
+
+            if (countableHints.Any(hint => normalized.Contains(hint, StringComparison.Ordinal)))
+            {
+                return "1 шт.";
+            }
+
+            string[] liquidHints =
+            {
+                "вода", "молок", "сливк", "бульон", "сок", "кефир", "йогурт", "соус"
+            };
+
+            if (liquidHints.Any(hint => normalized.Contains(hint, StringComparison.Ordinal)))
+            {
+                return "200 мл";
+            }
+
+            string[] spoonHints =
+            {
+                "масло", "уксус", "мед", "сироп", "паста", "горчица"
+            };
+
+            if (spoonHints.Any(hint => normalized.Contains(hint, StringComparison.Ordinal)))
+            {
+                return "1 ст. л.";
+            }
+
+            string[] tasteHints =
+            {
+                "соль", "перец", "приправ", "спец", "зелень"
+            };
+
+            if (tasteHints.Any(hint => normalized.Contains(hint, StringComparison.Ordinal)))
+            {
+                return "по вкусу";
+            }
+
+            return "100 г";
+        }
+
+        private static List<string> NormalizeSteps(List<string> rawSteps)
+        {
+            List<string> normalized = new();
+            foreach (string rawStep in rawSteps)
+            {
+                string step = InputSanitizer.Clean(rawStep, 300);
+                if (string.IsNullOrWhiteSpace(step))
+                {
+                    continue;
+                }
+
+                step = Regex.Replace(step, @"^\s*(шаг\s*\d+[:.)-]*|\d+[).:-]\s*|[-•*]\s*)", string.Empty, RegexOptions.IgnoreCase);
+                step = step.Trim();
+                if (string.IsNullOrWhiteSpace(step))
+                {
+                    continue;
+                }
+
+                normalized.Add(step);
+            }
+
+            return normalized
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(100)
+                .ToList();
         }
 
         private static string ExtractJson(string text)

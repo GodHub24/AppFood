@@ -61,7 +61,7 @@
                               RowDefinitions="Auto"
                               ColumnDefinitions="*,*,*,*"
                               RowSpacing="0"
-                              ColumnSpacing="8" />
+                              ColumnSpacing="12" />
 
                         <Label x:Name="PopularTitleLabel"
                                Text="Популярные рецепты"
