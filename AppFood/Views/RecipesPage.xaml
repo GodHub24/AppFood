@@ -56,17 +56,12 @@
                                     Clicked="OnSortClicked" />
                         </Grid>
 
-                        <Border Padding="10"
-                                Stroke="#E3E5DF"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 20"
-                                BackgroundColor="#FFFFFF">
-                            <Grid x:Name="QuickDishTypeGrid"
-                                  RowDefinitions="Auto"
-                                  ColumnDefinitions="*,*,*,*"
-                                  RowSpacing="0"
-                                  ColumnSpacing="10" />
-                        </Border>
+                        <Grid x:Name="QuickDishTypeGrid"
+                              Margin="2,0,2,0"
+                              RowDefinitions="Auto"
+                              ColumnDefinitions="*,*,*,*"
+                              RowSpacing="0"
+                              ColumnSpacing="6" />
 
                         <Label x:Name="PopularTitleLabel"
                                Text="Популярные рецепты"

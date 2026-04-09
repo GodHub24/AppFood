@@ -439,7 +439,7 @@ namespace AppFood.Services
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(lastApiError) && lastTransportException is null)
+            if (!string.IsNullOrWhiteSpace(lastApiError))
             {
                 return ApiResult<T>.Fail(lastApiError);
             }

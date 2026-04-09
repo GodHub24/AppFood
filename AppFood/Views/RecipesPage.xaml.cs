@@ -621,16 +621,15 @@ namespace AppFood.Views
             Button chip = new()
             {
                 Text = label,
-                FontSize = 24,
-                WidthRequest = 56,
-                HeightRequest = 56,
-                CornerRadius = 28,
+                FontSize = 30,
+                WidthRequest = 68,
+                HeightRequest = 68,
+                CornerRadius = 34,
                 Padding = 0,
                 HorizontalOptions = LayoutOptions.Center,
                 VerticalOptions = LayoutOptions.Center,
-                BackgroundColor = isSelected ? Color.FromArgb("#DDEBCF") : Color.FromArgb("#FFFFFF"),
-                BorderColor = isSelected ? Color.FromArgb("#BFD7AB") : Color.FromArgb("#DADDD5"),
-                BorderWidth = 1,
+                BackgroundColor = isSelected ? Color.FromArgb("#DDEBCF") : Color.FromArgb("#F4F5F1"),
+                BorderWidth = 0,
                 TextColor = isSelected ? Color.FromArgb("#4F7B46") : Color.FromArgb("#4B5450")
             };
 
