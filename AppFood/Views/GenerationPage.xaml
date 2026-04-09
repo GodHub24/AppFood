@@ -405,7 +405,7 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <Button Text="Применить настройки"
+                    <Button Text="Сгенерировать"
                             HeightRequest="54"
                             FontSize="20"
                             FontAttributes="Bold"

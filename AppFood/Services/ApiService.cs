@@ -37,6 +37,20 @@ namespace AppFood.Services
         private readonly List<string> _baseUrls;
         private string? _activeBaseUrl;
 
+        private enum AuthAttachmentResult
+        {
+            Attached,
+            SessionExpired,
+            RetryWithNextEndpoint
+        }
+
+        private enum RefreshAttemptResult
+        {
+            Refreshed,
+            SessionExpired,
+            RetryWithNextEndpoint
+        }
+
         public ApiService()
         {
             _baseUrls = ResolveBaseUrls();
@@ -316,7 +330,7 @@ namespace AppFood.Services
 
             foreach (string baseUrl in OrderedBaseUrls().Take(5))
             {
-                bool refreshed = false;
+                bool refreshAttemptedAfterUnauthorized = false;
 
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
@@ -329,8 +343,24 @@ namespace AppFood.Services
 
                     if (requiresAuth)
                     {
-                        bool attached = await AttachAuthorizationAsync(baseUrl, request);
-                        if (!attached)
+                        AuthAttachmentResult authResult;
+                        try
+                        {
+                            authResult = await AttachAuthorizationAsync(baseUrl, request);
+                        }
+                        catch (Exception ex)
+                        {
+                            lastTransportException = ex;
+                            System.Diagnostics.Debug.WriteLine($"ApiService auth attach failed for {baseUrl}: {ex.GetType().Name}");
+                            break;
+                        }
+
+                        if (authResult == AuthAttachmentResult.RetryWithNextEndpoint)
+                        {
+                            break;
+                        }
+
+                        if (authResult == AuthAttachmentResult.SessionExpired)
                         {
                             AppSession.ClearSession();
                             return ApiResult<T>.Fail("Сессия истекла. Войдите в аккаунт снова.");
@@ -342,13 +372,24 @@ namespace AppFood.Services
                         using HttpResponseMessage response = await _httpClient.SendAsync(request);
                         string raw = await response.Content.ReadAsStringAsync();
 
-                        if (requiresAuth && response.StatusCode == HttpStatusCode.Unauthorized && !refreshed)
+                        if (requiresAuth &&
+                            response.StatusCode == HttpStatusCode.Unauthorized &&
+                            !refreshAttemptedAfterUnauthorized)
                         {
-                            refreshed = await TryRefreshAsync(baseUrl);
-                            if (refreshed)
+                            refreshAttemptedAfterUnauthorized = true;
+                            RefreshAttemptResult refreshResult = await TryRefreshAsync(baseUrl);
+                            if (refreshResult == RefreshAttemptResult.Refreshed)
                             {
                                 continue;
                             }
+
+                            if (refreshResult == RefreshAttemptResult.RetryWithNextEndpoint)
+                            {
+                                break;
+                            }
+
+                            AppSession.ClearSession();
+                            return ApiResult<T>.Fail("Сессия истекла. Войдите в аккаунт снова.");
                         }
 
                         if (!response.IsSuccessStatusCode)
@@ -414,17 +455,22 @@ namespace AppFood.Services
             request.Headers.Host = PinnedApiHosts[0];
         }
 
-        private async Task<bool> AttachAuthorizationAsync(string baseUrl, HttpRequestMessage request)
+        private async Task<AuthAttachmentResult> AttachAuthorizationAsync(string baseUrl, HttpRequestMessage request)
         {
             string accessToken = await AuthTokenStore.GetAccessTokenAsync();
             DateTime? accessExpiresAt = await AuthTokenStore.GetAccessTokenExpiresAtUtcAsync();
 
             if (string.IsNullOrWhiteSpace(accessToken) || !accessExpiresAt.HasValue || accessExpiresAt.Value <= DateTime.UtcNow.AddSeconds(30))
             {
-                bool refreshed = await TryRefreshAsync(baseUrl);
-                if (!refreshed)
+                RefreshAttemptResult refreshResult = await TryRefreshAsync(baseUrl);
+                if (refreshResult == RefreshAttemptResult.RetryWithNextEndpoint)
                 {
-                    return false;
+                    return AuthAttachmentResult.RetryWithNextEndpoint;
+                }
+
+                if (refreshResult == RefreshAttemptResult.SessionExpired)
+                {
+                    return AuthAttachmentResult.SessionExpired;
                 }
 
                 accessToken = await AuthTokenStore.GetAccessTokenAsync();
@@ -432,14 +478,14 @@ namespace AppFood.Services
 
             if (string.IsNullOrWhiteSpace(accessToken))
             {
-                return false;
+                return AuthAttachmentResult.SessionExpired;
             }
 
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            return true;
+            return AuthAttachmentResult.Attached;
         }
 
-        private async Task<bool> TryRefreshAsync(string baseUrl)
+        private async Task<RefreshAttemptResult> TryRefreshAsync(string baseUrl)
         {
             string refreshToken = await AuthTokenStore.GetRefreshTokenAsync();
             DateTime? refreshExpiresAt = await AuthTokenStore.GetRefreshTokenExpiresAtUtcAsync();
@@ -447,7 +493,7 @@ namespace AppFood.Services
             if (string.IsNullOrWhiteSpace(refreshToken) || !refreshExpiresAt.HasValue || refreshExpiresAt.Value <= DateTime.UtcNow)
             {
                 await AuthTokenStore.ClearAsync();
-                return false;
+                return RefreshAttemptResult.SessionExpired;
             }
 
             RefreshTokenRequest payload = new() { RefreshToken = refreshToken };
@@ -456,24 +502,53 @@ namespace AppFood.Services
             {
                 Content = JsonContent.Create(payload, options: JsonOptions)
             };
+            request.Version = HttpVersion.Version11;
+            request.VersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            ApplyPinnedHostHeaderIfIpFallback(request);
 
-            using HttpResponseMessage response = await _httpClient.SendAsync(request);
-            string raw = await response.Content.ReadAsStringAsync();
-            if (!response.IsSuccessStatusCode)
+            try
             {
-                await AuthTokenStore.ClearAsync();
-                return false;
-            }
+                using HttpResponseMessage response = await _httpClient.SendAsync(request);
+                string raw = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    if (ShouldTryNextEndpoint(response.StatusCode, raw))
+                    {
+                        return RefreshAttemptResult.RetryWithNextEndpoint;
+                    }
 
-            TokenRefreshResponse? tokenResponse = JsonSerializer.Deserialize<TokenRefreshResponse>(raw, JsonOptions);
-            if (tokenResponse?.Tokens is null)
+                    await AuthTokenStore.ClearAsync();
+                    return RefreshAttemptResult.SessionExpired;
+                }
+
+                TokenRefreshResponse? tokenResponse = JsonSerializer.Deserialize<TokenRefreshResponse>(raw, JsonOptions);
+                if (tokenResponse?.Tokens is null)
+                {
+                    if (LooksLikeHtml(raw))
+                    {
+                        return RefreshAttemptResult.RetryWithNextEndpoint;
+                    }
+
+                    await AuthTokenStore.ClearAsync();
+                    return RefreshAttemptResult.SessionExpired;
+                }
+
+                await AuthTokenStore.SaveAsync(tokenResponse.Tokens);
+                return RefreshAttemptResult.Refreshed;
+            }
+            catch (TaskCanceledException)
             {
-                await AuthTokenStore.ClearAsync();
-                return false;
+                return RefreshAttemptResult.RetryWithNextEndpoint;
             }
-
-            await AuthTokenStore.SaveAsync(tokenResponse.Tokens);
-            return true;
+            catch (HttpRequestException)
+            {
+                return RefreshAttemptResult.RetryWithNextEndpoint;
+            }
+            catch (Exception)
+            {
+                return RefreshAttemptResult.RetryWithNextEndpoint;
+            }
         }
 
         private IEnumerable<string> OrderedBaseUrls()

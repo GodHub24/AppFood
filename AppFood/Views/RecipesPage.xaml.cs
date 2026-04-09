@@ -26,6 +26,14 @@ namespace AppFood.Views
             "Гарнир"
         };
 
+        private readonly (string Label, string DishType)[] _quickDishTypeFilters =
+        {
+            ("🍲 Первое", "Первые блюда"),
+            ("🍛 Второе", "Вторые блюда"),
+            ("🥤 Напиток", "Напиток"),
+            ("🍰 Десерт", "Десерты")
+        };
+
         private readonly string[] _workoutTypes =
         {
             AnyWorkoutValue,
@@ -62,6 +70,7 @@ namespace AppFood.Views
             SetFilterTab(isBasicTab: true);
             RenderMealTypeFilterChips();
             RenderDishTypeFilterChips();
+            RenderQuickDishTypeChips();
             UpdateFilterCostLabel();
             UpdateFilterTimeLabel();
             UpdateFilterServingsLabel();
@@ -428,6 +437,7 @@ namespace AppFood.Views
             SetFilterTab(isBasicTab: true);
             RenderMealTypeFilterChips();
             RenderDishTypeFilterChips();
+            RenderQuickDishTypeChips();
             UpdateFilterCostLabel();
             UpdateFilterTimeLabel();
             UpdateFilterServingsLabel();
@@ -567,6 +577,17 @@ namespace AppFood.Views
             }
         }
 
+        private void RenderQuickDishTypeChips()
+        {
+            QuickDishTypeChipsContainer.Children.Clear();
+            foreach ((string label, string dishType) in _quickDishTypeFilters)
+            {
+                bool isSelected = _selectedDishTypes.Contains(dishType);
+                Button chip = BuildQuickDishTypeChip(label, dishType, isSelected);
+                QuickDishTypeChipsContainer.Children.Add(chip);
+            }
+        }
+
         private static Button BuildFilterChip(string value, bool isSelected, EventHandler onClicked)
         {
             Color bg = isSelected ? Color.FromArgb("#DDEBCF") : Colors.White;
@@ -590,6 +611,54 @@ namespace AppFood.Views
             chip.CommandParameter = value;
             chip.Clicked += onClicked;
             return chip;
+        }
+
+        private Button BuildQuickDishTypeChip(string label, string dishType, bool isSelected)
+        {
+            Button chip = new()
+            {
+                Text = label,
+                FontSize = 14,
+                HeightRequest = 38,
+                CornerRadius = 19,
+                Padding = new Thickness(14, 0),
+                Margin = new Thickness(0, 0, 2, 0),
+                BackgroundColor = isSelected ? Color.FromArgb("#DDEBCF") : Color.FromArgb("#FFFFFF"),
+                BorderColor = isSelected ? Color.FromArgb("#BFD7AB") : Color.FromArgb("#DADDD5"),
+                BorderWidth = 1,
+                TextColor = isSelected ? Color.FromArgb("#4F7B46") : Color.FromArgb("#4B5450"),
+                MinimumWidthRequest = 110
+            };
+
+            chip.CommandParameter = dishType;
+            chip.Clicked += OnQuickDishTypeClicked;
+            return chip;
+        }
+
+        private void OnQuickDishTypeClicked(object? sender, EventArgs e)
+        {
+            if (sender is not Button button)
+            {
+                return;
+            }
+
+            if (button.CommandParameter is not string dishType)
+            {
+                return;
+            }
+
+            if (_selectedDishTypes.Contains(dishType))
+            {
+                _selectedDishTypes.Remove(dishType);
+            }
+            else
+            {
+                _selectedDishTypes.Add(dishType);
+            }
+
+            RenderDishTypeFilterChips();
+            RenderQuickDishTypeChips();
+            ApplySearchAndSort();
         }
 
         private void OnMealTypeFilterClicked(object? sender, EventArgs e)
@@ -629,6 +698,7 @@ namespace AppFood.Views
             }
 
             RenderDishTypeFilterChips();
+            RenderQuickDishTypeChips();
             ApplySearchAndSort();
         }
 

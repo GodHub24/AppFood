@@ -56,6 +56,12 @@
                                     Clicked="OnSortClicked" />
                         </Grid>
 
+                        <ScrollView Orientation="Horizontal"
+                                    HorizontalScrollBarVisibility="Never">
+                            <HorizontalStackLayout x:Name="QuickDishTypeChipsContainer"
+                                                   Spacing="8" />
+                        </ScrollView>
+
                         <Label x:Name="PopularTitleLabel"
                                Text="Популярные рецепты"
                                FontSize="40"

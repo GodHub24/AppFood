@@ -149,13 +149,6 @@ namespace AppFood.Views
             container.Children.Clear();
             if (values.Count == 0)
             {
-                container.Children.Add(new Label
-                {
-                    Text = "Список пока пуст",
-                    TextColor = Color.FromArgb("#838782"),
-                    FontSize = 13,
-                    Margin = new Thickness(0, 2, 0, 8)
-                });
                 return;
             }
 
