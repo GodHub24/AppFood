@@ -61,8 +61,11 @@
                                 StrokeThickness="1"
                                 StrokeShape="RoundRectangle 20"
                                 BackgroundColor="#FFFFFF">
-                            <VerticalStackLayout x:Name="QuickDishTypeListContainer"
-                                                 Spacing="8" />
+                            <Grid x:Name="QuickDishTypeGrid"
+                                  RowDefinitions="Auto,Auto"
+                                  ColumnDefinitions="*,*"
+                                  RowSpacing="10"
+                                  ColumnSpacing="10" />
                         </Border>
 
                         <Label x:Name="PopularTitleLabel"

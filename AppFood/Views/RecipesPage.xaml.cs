@@ -28,10 +28,10 @@ namespace AppFood.Views
 
         private readonly (string Label, string DishType)[] _quickDishTypeFilters =
         {
-            ("🍲 Первое", "Первые блюда"),
-            ("🍛 Второе", "Вторые блюда"),
-            ("🥤 Напиток", "Напиток"),
-            ("🍰 Десерт", "Десерты")
+            ("🍲", "Первые блюда"),
+            ("🍛", "Вторые блюда"),
+            ("🥤", "Напиток"),
+            ("🍰", "Десерты")
         };
 
         private readonly string[] _workoutTypes =
@@ -579,13 +579,15 @@ namespace AppFood.Views
 
         private void RenderQuickDishTypeChips()
         {
-            QuickDishTypeListContainer.Children.Clear();
+            QuickDishTypeGrid.Children.Clear();
             for (int index = 0; index < _quickDishTypeFilters.Length; index++)
             {
                 (string label, string dishType) = _quickDishTypeFilters[index];
                 bool isSelected = _selectedDishTypes.Contains(dishType);
                 Button chip = BuildQuickDishTypeChip(label, dishType, isSelected);
-                QuickDishTypeListContainer.Children.Add(chip);
+                Grid.SetRow(chip, index / 2);
+                Grid.SetColumn(chip, index % 2);
+                QuickDishTypeGrid.Children.Add(chip);
             }
         }
 
@@ -619,12 +621,13 @@ namespace AppFood.Views
             Button chip = new()
             {
                 Text = label,
-                FontSize = 16,
-                HeightRequest = 46,
-                CornerRadius = 23,
-                Padding = new Thickness(16, 0),
-                HorizontalOptions = LayoutOptions.Fill,
-                VerticalOptions = LayoutOptions.Fill,
+                FontSize = 24,
+                WidthRequest = 58,
+                HeightRequest = 58,
+                CornerRadius = 29,
+                Padding = 0,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center,
                 BackgroundColor = isSelected ? Color.FromArgb("#DDEBCF") : Color.FromArgb("#FFFFFF"),
                 BorderColor = isSelected ? Color.FromArgb("#BFD7AB") : Color.FromArgb("#DADDD5"),
                 BorderWidth = 1,
