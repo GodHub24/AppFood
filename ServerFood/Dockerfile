@@ -13,7 +13,11 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
 ARG APP_UID=10001
-RUN mkdir -p /var/lib/appfood \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && update-ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /var/lib/appfood \
     && chown -R ${APP_UID}:0 /var/lib/appfood \
     && chmod -R g=u /var/lib/appfood
 

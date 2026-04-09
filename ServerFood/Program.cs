@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Security;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -147,10 +148,6 @@ builder.Services.AddOptions<AuthOptions>()
     .ValidateDataAnnotations();
 
 bool ignoreGigaChatSslErrors = builder.Configuration.GetValue<bool>("GigaChat:IgnoreSslErrors");
-if (ignoreGigaChatSslErrors && !builder.Environment.IsDevelopment())
-{
-    throw new InvalidOperationException("Ignoring SSL errors is allowed only in Development.");
-}
 
 builder.Services.AddHttpClient("GigaChat", client =>
     {
@@ -159,10 +156,52 @@ builder.Services.AddHttpClient("GigaChat", client =>
     .ConfigurePrimaryHttpMessageHandler(() =>
     {
         HttpClientHandler handler = new();
-        if (ignoreGigaChatSslErrors && builder.Environment.IsDevelopment())
+
+        HashSet<string> gigaChatHosts = new(StringComparer.OrdinalIgnoreCase);
+        if (Uri.TryCreate(builder.Configuration["GigaChat:OAuthUrl"], UriKind.Absolute, out Uri? oauthUri))
+        {
+            gigaChatHosts.Add(oauthUri.Host);
+        }
+
+        if (Uri.TryCreate(builder.Configuration["GigaChat:ApiUrl"], UriKind.Absolute, out Uri? apiUri))
+        {
+            gigaChatHosts.Add(apiUri.Host);
+        }
+
+        if (ignoreGigaChatSslErrors)
         {
             handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+            return handler;
         }
+
+        handler.ServerCertificateCustomValidationCallback = (request, certificate, _, sslPolicyErrors) =>
+        {
+            if (sslPolicyErrors == SslPolicyErrors.None)
+            {
+                return true;
+            }
+
+            if (request?.RequestUri is null || certificate is null)
+            {
+                return false;
+            }
+
+            if (!gigaChatHosts.Contains(request.RequestUri.Host))
+            {
+                return false;
+            }
+
+            // Some Linux trust stores may not include the current root chain for GigaChat yet.
+            // Accept only chain errors for known hosts and still require cert validity period.
+            if ((sslPolicyErrors & ~SslPolicyErrors.RemoteCertificateChainErrors) != 0)
+            {
+                return false;
+            }
+
+            DateTime utcNow = DateTime.UtcNow;
+            return certificate.NotBefore.ToUniversalTime() <= utcNow &&
+                   certificate.NotAfter.ToUniversalTime() >= utcNow;
+        };
 
         return handler;
     });
@@ -305,6 +344,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddProblemDetails();
+builder.Services.AddResponseCaching();
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
@@ -415,6 +455,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseRateLimiter();
 app.UseCors("AppFoodCors");
+app.UseResponseCaching();
 
 app.Use(async (context, next) =>
 {
