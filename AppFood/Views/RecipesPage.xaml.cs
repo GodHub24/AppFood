@@ -579,15 +579,13 @@ namespace AppFood.Views
 
         private void RenderQuickDishTypeChips()
         {
-            QuickDishTypeGrid.Children.Clear();
+            QuickDishTypeListContainer.Children.Clear();
             for (int index = 0; index < _quickDishTypeFilters.Length; index++)
             {
                 (string label, string dishType) = _quickDishTypeFilters[index];
                 bool isSelected = _selectedDishTypes.Contains(dishType);
                 Button chip = BuildQuickDishTypeChip(label, dishType, isSelected);
-                Grid.SetRow(chip, index / 2);
-                Grid.SetColumn(chip, index % 2);
-                QuickDishTypeGrid.Children.Add(chip);
+                QuickDishTypeListContainer.Children.Add(chip);
             }
         }
 
@@ -622,9 +620,9 @@ namespace AppFood.Views
             {
                 Text = label,
                 FontSize = 16,
-                HeightRequest = 48,
-                CornerRadius = 24,
-                Padding = new Thickness(12, 0),
+                HeightRequest = 46,
+                CornerRadius = 23,
+                Padding = new Thickness(16, 0),
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Fill,
                 BackgroundColor = isSelected ? Color.FromArgb("#DDEBCF") : Color.FromArgb("#FFFFFF"),

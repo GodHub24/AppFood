@@ -182,7 +182,7 @@ namespace AppFood.ViewModels
             }
 
             string imageQuery = string.IsNullOrWhiteSpace(request.DishName) ? "Домашний рецепт" : request.DishName;
-            Task<ApiResult<RecipeGenerationResponse>> recipeTask = _apiService.GenerateRecipeAsync(request);
+            Task<ApiResult<RecipeGenerationResponse>> recipeTask = GenerateRecipeWithRetryAsync(request);
             Task<ApiResult<string>> imageTask = _apiService.GetRecipeImageByGetAsync(imageQuery);
 
             ApiResult<RecipeGenerationResponse> result = await recipeTask;
@@ -544,6 +544,44 @@ namespace AppFood.ViewModels
             return markers
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .ToList();
+        }
+
+        private async Task<ApiResult<RecipeGenerationResponse>> GenerateRecipeWithRetryAsync(RecipeGenerationRequest request)
+        {
+            const int maxAttempts = 3;
+            ApiResult<RecipeGenerationResponse> lastResult = ApiResult<RecipeGenerationResponse>.Fail("Не удалось получить рецепт от сервера.");
+
+            for (int attempt = 1; attempt <= maxAttempts; attempt++)
+            {
+                lastResult = await _apiService.GenerateRecipeAsync(request);
+                if (lastResult.Success)
+                {
+                    return lastResult;
+                }
+
+                if (!IsTransientGenerationTransportFailure(lastResult.ErrorMessage) || attempt == maxAttempts)
+                {
+                    return lastResult;
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(650 * attempt));
+            }
+
+            return lastResult;
+        }
+
+        private static bool IsTransientGenerationTransportFailure(string? message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                return false;
+            }
+
+            return message.Contains("Не удалось подключиться к серверу", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("Сервер недоступен", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("Сервер временно недоступен", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("Генерация заняла больше времени", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("502", StringComparison.OrdinalIgnoreCase);
         }
 
         private static List<string> SplitTerms(string? raw)
