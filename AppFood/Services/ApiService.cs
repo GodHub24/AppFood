@@ -212,6 +212,7 @@ namespace AppFood.Services
             return await SendWithCustomRequestAsync<FridgeAnalyzeResponse>(
                 "generation/fridge/analyze",
                 requiresAuth: true,
+                promoteSuccessfulBaseUrl: true,
                 buildRequest: _ =>
                 {
                     MultipartFormDataContent content = new();
@@ -241,7 +242,12 @@ namespace AppFood.Services
 
             foreach (string endpoint in endpoints)
             {
-                ApiResult<JsonElement> result = await SendJsonAsync<JsonElement>(endpoint, HttpMethod.Get, body: null, requiresAuth: false);
+                ApiResult<JsonElement> result = await SendJsonAsync<JsonElement>(
+                    endpoint,
+                    HttpMethod.Get,
+                    body: null,
+                    requiresAuth: false,
+                    promoteSuccessfulBaseUrl: false);
                 if (!result.Success)
                 {
                     continue;
@@ -297,11 +303,17 @@ namespace AppFood.Services
             return IsSafeImageUri(merged) ? merged.ToString() : string.Empty;
         }
 
-        private async Task<ApiResult<T>> SendJsonAsync<T>(string relativePath, HttpMethod method, object? body, bool requiresAuth)
+        private async Task<ApiResult<T>> SendJsonAsync<T>(
+            string relativePath,
+            HttpMethod method,
+            object? body,
+            bool requiresAuth,
+            bool promoteSuccessfulBaseUrl = true)
         {
             return await SendWithCustomRequestAsync<T>(
                 relativePath,
                 requiresAuth,
+                promoteSuccessfulBaseUrl,
                 _ =>
                 {
                     HttpRequestMessage request = new(method, string.Empty);
@@ -323,6 +335,7 @@ namespace AppFood.Services
         private async Task<ApiResult<T>> SendWithCustomRequestAsync<T>(
             string relativePath,
             bool requiresAuth,
+            bool promoteSuccessfulBaseUrl,
             Func<string, HttpRequestMessage> buildRequest)
         {
             Exception? lastTransportException = null;
@@ -404,7 +417,10 @@ namespace AppFood.Services
                             return ApiResult<T>.Fail(parsedError);
                         }
 
-                        _activeBaseUrl = baseUrl;
+                        if (promoteSuccessfulBaseUrl)
+                        {
+                            _activeBaseUrl = baseUrl;
+                        }
                         if (typeof(T) == typeof(JsonElement))
                         {
                             JsonElement element = ParseJson(raw);
@@ -591,10 +607,10 @@ namespace AppFood.Services
             }
 
             // Production endpoints are always included.
-            // Prefer pinned IP fallbacks first to bypass temporary DNS propagation issues.
-            candidates.AddRange(FallbackApiIps.Select(ip => $"https://{ip}/api"));
+            // Prefer domain endpoints first for stable TLS/DNS on mobile clients.
             candidates.Add("https://api.delvian.ru/api");
             candidates.Add("https://www.api.delvian.ru/api");
+            candidates.AddRange(FallbackApiIps.Select(ip => $"https://{ip}/api"));
 
 #if ANDROID
             candidates.Add("https://10.0.2.2:5032/api");

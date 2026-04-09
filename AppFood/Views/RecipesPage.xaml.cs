@@ -585,8 +585,8 @@ namespace AppFood.Views
                 (string label, string dishType) = _quickDishTypeFilters[index];
                 bool isSelected = _selectedDishTypes.Contains(dishType);
                 Button chip = BuildQuickDishTypeChip(label, dishType, isSelected);
-                Grid.SetRow(chip, index / 2);
-                Grid.SetColumn(chip, index % 2);
+                Grid.SetRow(chip, 0);
+                Grid.SetColumn(chip, index);
                 QuickDishTypeGrid.Children.Add(chip);
             }
         }
@@ -622,11 +622,10 @@ namespace AppFood.Views
             {
                 Text = label,
                 FontSize = 24,
-                WidthRequest = 58,
-                HeightRequest = 58,
-                CornerRadius = 29,
+                HeightRequest = 46,
+                CornerRadius = 23,
                 Padding = 0,
-                HorizontalOptions = LayoutOptions.Center,
+                HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Center,
                 BackgroundColor = isSelected ? Color.FromArgb("#DDEBCF") : Color.FromArgb("#FFFFFF"),
                 BorderColor = isSelected ? Color.FromArgb("#BFD7AB") : Color.FromArgb("#DADDD5"),

@@ -62,9 +62,9 @@
                                 StrokeShape="RoundRectangle 20"
                                 BackgroundColor="#FFFFFF">
                             <Grid x:Name="QuickDishTypeGrid"
-                                  RowDefinitions="Auto,Auto"
-                                  ColumnDefinitions="*,*"
-                                  RowSpacing="10"
+                                  RowDefinitions="Auto"
+                                  ColumnDefinitions="*,*,*,*"
+                                  RowSpacing="0"
                                   ColumnSpacing="10" />
                         </Border>
 
