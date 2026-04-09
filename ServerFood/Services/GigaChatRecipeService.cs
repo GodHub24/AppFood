@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -55,7 +55,7 @@ namespace ServerFood.Services
 
             if (string.IsNullOrWhiteSpace(normalized.DishName))
             {
-                throw new InvalidOperationException("Для генерации нужно указать название блюда.");
+                throw new InvalidOperationException("Р”Р»СЏ РіРµРЅРµСЂР°С†РёРё РЅСѓР¶РЅРѕ СѓРєР°Р·Р°С‚СЊ РЅР°Р·РІР°РЅРёРµ Р±Р»СЋРґР°.");
             }
 
             _ = ResolveApiKey();
@@ -79,12 +79,12 @@ namespace ServerFood.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "AI generation failed with unexpected error.");
-                throw new InvalidOperationException("AI-сервис временно недоступен.");
+                throw new InvalidOperationException("AI-СЃРµСЂРІРёСЃ РІСЂРµРјРµРЅРЅРѕ РЅРµРґРѕСЃС‚СѓРїРµРЅ.");
             }
 
             return new RecipeGenerationResponse
             {
-                Message = "Рецепт сгенерирован AI-сервисом.",
+                Message = "Р РµС†РµРїС‚ СЃРіРµРЅРµСЂРёСЂРѕРІР°РЅ AI-СЃРµСЂРІРёСЃРѕРј.",
                 Prompt = prompt,
                 Recipe = recipe
             };
@@ -123,8 +123,8 @@ namespace ServerFood.Services
             return new FridgeAnalyzeResponse
             {
                 Message = result.Count == 0
-                    ? "Распознанные продукты не найдены. Добавьте продукты вручную."
-                    : "Список продуктов обновлён. При необходимости отредактируйте его вручную.",
+                    ? "Р Р°СЃРїРѕР·РЅР°РЅРЅС‹Рµ РїСЂРѕРґСѓРєС‚С‹ РЅРµ РЅР°Р№РґРµРЅС‹. Р”РѕР±Р°РІСЊС‚Рµ РїСЂРѕРґСѓРєС‚С‹ РІСЂСѓС‡РЅСѓСЋ."
+                    : "РЎРїРёСЃРѕРє РїСЂРѕРґСѓРєС‚РѕРІ РѕР±РЅРѕРІР»С‘РЅ. РџСЂРё РЅРµРѕР±С…РѕРґРёРјРѕСЃС‚Рё РѕС‚СЂРµРґР°РєС‚РёСЂСѓР№С‚Рµ РµРіРѕ РІСЂСѓС‡РЅСѓСЋ.",
                 Products = result
             };
         }
@@ -172,7 +172,7 @@ namespace ServerFood.Services
                         OAuthTokenResponse? tokenResponse = JsonSerializer.Deserialize<OAuthTokenResponse>(raw, JsonOptions);
                         if (tokenResponse is null || string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
                         {
-                            throw new InvalidOperationException("AI OAuth ответ не содержит access token.");
+                            throw new InvalidOperationException("AI OAuth РѕС‚РІРµС‚ РЅРµ СЃРѕРґРµСЂР¶РёС‚ access token.");
                         }
 
                         _accessToken = tokenResponse.AccessToken.Trim();
@@ -189,7 +189,7 @@ namespace ServerFood.Services
 
                     if (!canRetry)
                     {
-                        throw new InvalidOperationException("Не удалось получить токен AI-сервиса.");
+                        throw new InvalidOperationException("РќРµ СѓРґР°Р»РѕСЃСЊ РїРѕР»СѓС‡РёС‚СЊ С‚РѕРєРµРЅ AI-СЃРµСЂРІРёСЃР°.");
                     }
 
                     await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), cancellationToken);
@@ -197,14 +197,14 @@ namespace ServerFood.Services
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
             {
-                throw new TimeoutException("Превышено время ожидания AI OAuth.", ex);
+                throw new TimeoutException("РџСЂРµРІС‹С€РµРЅРѕ РІСЂРµРјСЏ РѕР¶РёРґР°РЅРёСЏ AI OAuth.", ex);
             }
             finally
             {
                 _tokenLock.Release();
             }
 
-            throw new InvalidOperationException("Не удалось получить токен AI-сервиса.");
+            throw new InvalidOperationException("РќРµ СѓРґР°Р»РѕСЃСЊ РїРѕР»СѓС‡РёС‚СЊ С‚РѕРєРµРЅ AI-СЃРµСЂРІРёСЃР°.");
         }
 
         private async Task<GeneratedRecipeDto> GenerateRecipeViaApiAsync(
@@ -216,10 +216,10 @@ namespace ServerFood.Services
             using HttpClient client = _httpClientFactory.CreateClient("GigaChat");
 
             string formatInstructions =
-                "Верни только JSON без markdown и комментариев. " +
-                "Обязательные поля: title, imageUrl, ingredients, steps. " +
-                "imageUrl должен быть HTTPS-ссылкой на изображение готового блюда. " +
-                "Поля vitamins, macroElements и microElements заполняй конкретными значениями.";
+                "Р’РµСЂРЅРё С‚РѕР»СЊРєРѕ JSON Р±РµР· markdown Рё РєРѕРјРјРµРЅС‚Р°СЂРёРµРІ. " +
+                "РћР±СЏР·Р°С‚РµР»СЊРЅС‹Рµ РїРѕР»СЏ: title, imageUrl, ingredients, steps. " +
+                "imageUrl РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ HTTPS-СЃСЃС‹Р»РєРѕР№ РЅР° РёР·РѕР±СЂР°Р¶РµРЅРёРµ РіРѕС‚РѕРІРѕРіРѕ Р±Р»СЋРґР°. " +
+                "РџРѕР»СЏ vitamins, macroElements Рё microElements Р·Р°РїРѕР»РЅСЏР№ РєРѕРЅРєСЂРµС‚РЅС‹РјРё Р·РЅР°С‡РµРЅРёСЏРјРё.";
 
             ChatCompletionsRequest payload = new()
             {
@@ -231,7 +231,7 @@ namespace ServerFood.Services
                     new()
                     {
                         Role = "system",
-                        Content = "Ты шеф-повар и нутрициолог. Возвращай только валидный JSON."
+                        Content = "РўС‹ С€РµС„-РїРѕРІР°СЂ Рё РЅСѓС‚СЂРёС†РёРѕР»РѕРі. Р’РѕР·РІСЂР°С‰Р°Р№ С‚РѕР»СЊРєРѕ РІР°Р»РёРґРЅС‹Р№ JSON."
                     },
                     new()
                     {
@@ -262,7 +262,7 @@ namespace ServerFood.Services
                     string content = completion?.Choices?.FirstOrDefault()?.Message?.Content?.Trim() ?? string.Empty;
                     if (string.IsNullOrWhiteSpace(content))
                     {
-                        throw new InvalidOperationException("AI-сервис вернул пустой ответ.");
+                        throw new InvalidOperationException("AI-СЃРµСЂРІРёСЃ РІРµСЂРЅСѓР» РїСѓСЃС‚РѕР№ РѕС‚РІРµС‚.");
                     }
 
                     return ParseGeneratedRecipe(content, request);
@@ -277,13 +277,13 @@ namespace ServerFood.Services
 
                 if (!canRetry)
                 {
-                    throw new InvalidOperationException("AI-сервис вернул ошибку при генерации рецепта.");
+                    throw new InvalidOperationException("AI-СЃРµСЂРІРёСЃ РІРµСЂРЅСѓР» РѕС€РёР±РєСѓ РїСЂРё РіРµРЅРµСЂР°С†РёРё СЂРµС†РµРїС‚Р°.");
                 }
 
                 await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt), cancellationToken);
             }
 
-            throw new InvalidOperationException("AI-сервис временно недоступен.");
+            throw new InvalidOperationException("AI-СЃРµСЂРІРёСЃ РІСЂРµРјРµРЅРЅРѕ РЅРµРґРѕСЃС‚СѓРїРµРЅ.");
         }
 
         private static RecipeGenerationRequest NormalizeRequest(RecipeGenerationRequest request)
@@ -313,26 +313,72 @@ namespace ServerFood.Services
             };
         }
 
-        private static GeneratedRecipeDto ParseGeneratedRecipe(string modelContent, RecipeGenerationRequest request)
+                private static GeneratedRecipeDto ParseGeneratedRecipe(string modelContent, RecipeGenerationRequest request)
         {
             string json = ExtractJson(modelContent);
             using JsonDocument document = JsonDocument.Parse(json);
             JsonElement root = SelectPayloadRoot(document.RootElement);
 
-            string title = GetRequiredString(root, "Название блюда не получено от AI-сервиса.", "title", "name", "dishName", "dish");
-            string imageUrlRaw = GetRequiredString(root, "Ссылка на изображение не получена от AI-сервиса.", "imageUrl", "image_url", "image", "photoUrl", "pictureUrl");
+            string title = GetRequiredString(root, "AI service did not return recipe title.", "title", "name", "dishName", "dish");
+            string imageUrlRaw = GetRequiredString(root, "AI service did not return recipe image.", "imageUrl", "image_url", "image", "photoUrl", "pictureUrl");
             if (!InputSanitizer.TryGetSafeHttpUri(imageUrlRaw, out Uri? imageUri) || imageUri is null || imageUri.Scheme != Uri.UriSchemeHttps)
             {
-                throw new InvalidOperationException("AI-сервис вернул небезопасную ссылку на изображение.");
+                throw new InvalidOperationException("AI service returned an unsafe image link.");
+            }
+
+            string description = InputSanitizer.Clean(GetString(root, "Рецепт сгенерирован AI-сервисом.", "description", "summary"), 2000);
+
+            List<string> ingredientsRaw = GetStringList(
+                root,
+                "ingredients", "ingredientList", "products", "items",
+                "ingredientsText", "ingredient_text", "ingredients_list",
+                "ингредиенты", "продукты");
+
+            if (ingredientsRaw.Count == 0)
+            {
+                ingredientsRaw.AddRange(SplitNaturalList(request.IncludeProducts));
+            }
+
+            if (ingredientsRaw.Count == 0)
+            {
+                ingredientsRaw.AddRange(request.FridgeProducts);
+            }
+
+            if (ingredientsRaw.Count == 0)
+            {
+                ingredientsRaw.Add("Ингредиенты уточняются по описанию блюда.");
             }
 
             List<string> ingredients = InputSanitizer.CleanList(
-                GetRequiredStringList(root, "AI-сервис не вернул список ингредиентов.", "ingredients", "ingredientList", "products", "items"),
+                ingredientsRaw,
                 maxItems: 100,
                 maxItemLength: 160);
 
+            List<string> stepsRaw = GetStringList(
+                root,
+                "steps", "instructions", "method", "recipeSteps",
+                "stepsText", "instructionsText", "recipeText",
+                "шаги", "приготовление");
+
+            if (stepsRaw.Count == 0 && !string.IsNullOrWhiteSpace(description))
+            {
+                stepsRaw.AddRange(SplitNaturalList(description));
+            }
+
+            if (stepsRaw.Count == 0)
+            {
+                stepsRaw.AddRange(SplitNaturalList(modelContent));
+            }
+
+            if (stepsRaw.Count == 0)
+            {
+                stepsRaw.Add("Подготовьте ингредиенты.");
+                stepsRaw.Add("Смешайте ингредиенты и приготовьте блюдо до готовности.");
+                stepsRaw.Add("Подавайте блюдо и при необходимости скорректируйте вкус.");
+            }
+
             List<string> steps = InputSanitizer.CleanList(
-                GetRequiredStringList(root, "AI-сервис не вернул пошаговый рецепт.", "steps", "instructions", "method", "recipeSteps"),
+                stepsRaw,
                 maxItems: 100,
                 maxItemLength: 300);
 
@@ -340,7 +386,7 @@ namespace ServerFood.Services
             {
                 Title = InputSanitizer.Clean(title, 200),
                 AuthorName = "AI Chef",
-                Description = InputSanitizer.Clean(GetString(root, "Рецепт сгенерирован AI-сервисом.", "description", "summary"), 2000),
+                Description = description,
                 ImageUrl = imageUri.ToString(),
                 Price = 0,
                 Proteins = Math.Max(0, GetInt(root, request.Proteins, "proteins", "protein")),
@@ -380,34 +426,34 @@ namespace ServerFood.Services
         private static string BuildPrompt(RecipeGenerationRequest request)
         {
             StringBuilder sb = new();
-            sb.AppendLine("Сгенерируй рецепт строго под параметры пользователя.");
-            sb.AppendLine($"Название блюда: {request.DishName}");
-            sb.AppendLine($"Тип приёма пищи: {request.MealType}");
-            sb.AppendLine($"Добавить продукты: {request.IncludeProducts}");
-            sb.AppendLine($"Исключить продукты: {request.ExcludeProducts}");
-            sb.AppendLine($"Режим холодильника: {request.FridgeMode}");
-            sb.AppendLine($"Продукты из холодильника: {string.Join(", ", request.FridgeProducts)}");
-            sb.AppendLine($"Калории: {request.Calories}");
-            sb.AppendLine($"Порции: {request.Portions}");
-            sb.AppendLine($"Белки/Жиры/Углеводы/Клетчатка: {request.Proteins}/{request.Fats}/{request.Carbs}/{request.Fiber}");
-            sb.AppendLine($"Время приготовления (мин): {request.CookingTimeMinutes}");
-            sb.AppendLine($"Этап тренировки: {request.WorkoutStage}");
-            sb.AppendLine($"Витамины: {string.Join(", ", request.Vitamins)}");
-            sb.AppendLine($"Макроэлементы: {request.MacroMarker}");
-            sb.AppendLine($"Микроэлементы: {request.MicroMarker}");
+            sb.AppendLine("РЎРіРµРЅРµСЂРёСЂСѓР№ СЂРµС†РµРїС‚ СЃС‚СЂРѕРіРѕ РїРѕРґ РїР°СЂР°РјРµС‚СЂС‹ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ.");
+            sb.AppendLine($"РќР°Р·РІР°РЅРёРµ Р±Р»СЋРґР°: {request.DishName}");
+            sb.AppendLine($"РўРёРї РїСЂРёС‘РјР° РїРёС‰Рё: {request.MealType}");
+            sb.AppendLine($"Р”РѕР±Р°РІРёС‚СЊ РїСЂРѕРґСѓРєС‚С‹: {request.IncludeProducts}");
+            sb.AppendLine($"РСЃРєР»СЋС‡РёС‚СЊ РїСЂРѕРґСѓРєС‚С‹: {request.ExcludeProducts}");
+            sb.AppendLine($"Р РµР¶РёРј С…РѕР»РѕРґРёР»СЊРЅРёРєР°: {request.FridgeMode}");
+            sb.AppendLine($"РџСЂРѕРґСѓРєС‚С‹ РёР· С…РѕР»РѕРґРёР»СЊРЅРёРєР°: {string.Join(", ", request.FridgeProducts)}");
+            sb.AppendLine($"РљР°Р»РѕСЂРёРё: {request.Calories}");
+            sb.AppendLine($"РџРѕСЂС†РёРё: {request.Portions}");
+            sb.AppendLine($"Р‘РµР»РєРё/Р–РёСЂС‹/РЈРіР»РµРІРѕРґС‹/РљР»РµС‚С‡Р°С‚РєР°: {request.Proteins}/{request.Fats}/{request.Carbs}/{request.Fiber}");
+            sb.AppendLine($"Р’СЂРµРјСЏ РїСЂРёРіРѕС‚РѕРІР»РµРЅРёСЏ (РјРёРЅ): {request.CookingTimeMinutes}");
+            sb.AppendLine($"Р­С‚Р°Рї С‚СЂРµРЅРёСЂРѕРІРєРё: {request.WorkoutStage}");
+            sb.AppendLine($"Р’РёС‚Р°РјРёРЅС‹: {string.Join(", ", request.Vitamins)}");
+            sb.AppendLine($"РњР°РєСЂРѕСЌР»РµРјРµРЅС‚С‹: {request.MacroMarker}");
+            sb.AppendLine($"РњРёРєСЂРѕСЌР»РµРјРµРЅС‚С‹: {request.MicroMarker}");
             if (!string.IsNullOrWhiteSpace(request.PromptInstruction))
             {
-                sb.AppendLine($"Дополнительные инструкции: {request.PromptInstruction}");
+                sb.AppendLine($"Р”РѕРїРѕР»РЅРёС‚РµР»СЊРЅС‹Рµ РёРЅСЃС‚СЂСѓРєС†РёРё: {request.PromptInstruction}");
             }
 
-            sb.AppendLine($"Индекс насыщения: {request.SatietyIndex}");
-            sb.AppendLine("Верни JSON с полями title, imageUrl, ingredients, steps и дополнительными параметрами.");
+            sb.AppendLine($"РРЅРґРµРєСЃ РЅР°СЃС‹С‰РµРЅРёСЏ: {request.SatietyIndex}");
+            sb.AppendLine("Р’РµСЂРЅРё JSON СЃ РїРѕР»СЏРјРё title, imageUrl, ingredients, steps Рё РґРѕРїРѕР»РЅРёС‚РµР»СЊРЅС‹РјРё РїР°СЂР°РјРµС‚СЂР°РјРё.");
             return sb.ToString();
         }
 
         private static string ResolveFallbackValue(string? raw)
         {
-            return string.IsNullOrWhiteSpace(raw) ? "Не указано" : raw.Trim();
+            return string.IsNullOrWhiteSpace(raw) ? "РќРµ СѓРєР°Р·Р°РЅРѕ" : raw.Trim();
         }
 
         private static string ExtractJson(string text)
@@ -485,16 +531,21 @@ namespace ServerFood.Services
             return fallback;
         }
 
-        private static List<string> GetStringList(JsonElement root, params string[] names)
+                private static List<string> GetStringList(JsonElement root, params string[] names)
         {
             if (!TryGetProperty(root, out JsonElement property, names))
             {
                 return new List<string>();
             }
 
-            if (property.ValueKind == JsonValueKind.Array)
+            return ParseStringListFromJsonValue(property);
+        }
+
+        private static List<string> ParseStringListFromJsonValue(JsonElement value)
+        {
+            if (value.ValueKind == JsonValueKind.Array)
             {
-                return property
+                return value
                     .EnumerateArray()
                     .SelectMany(item =>
                     {
@@ -504,7 +555,7 @@ namespace ServerFood.Services
                         }
 
                         if (item.ValueKind == JsonValueKind.Object &&
-                            TryGetProperty(item, out JsonElement textValue, "text", "value") &&
+                            TryGetProperty(item, out JsonElement textValue, "text", "value", "name", "ingredient", "product", "item", "step") &&
                             textValue.ValueKind == JsonValueKind.String)
                         {
                             return new[] { textValue.GetString()?.Trim() ?? string.Empty };
@@ -516,17 +567,46 @@ namespace ServerFood.Services
                     .ToList();
             }
 
-            if (property.ValueKind == JsonValueKind.String)
+            if (value.ValueKind == JsonValueKind.String)
             {
-                string raw = property.GetString() ?? string.Empty;
-                return raw
-                    .Split(new[] { '\n', ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(line => Regex.Replace(line, @"^\d+[\).\s-]+", string.Empty).Trim())
-                    .Where(item => !string.IsNullOrWhiteSpace(item))
-                    .ToList();
+                return SplitNaturalList(value.GetString());
+            }
+
+            if (value.ValueKind == JsonValueKind.Object &&
+                TryGetProperty(value, out JsonElement nested, "items", "list", "values", "ingredients", "steps", "instructions", "products"))
+            {
+                return ParseStringListFromJsonValue(nested);
             }
 
             return new List<string>();
+        }
+
+        private static List<string> SplitNaturalList(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return new List<string>();
+            }
+
+            string normalized = raw.Replace("\r", "\n");
+            string[] baseSplit = normalized
+                .Split(new[] { '\n', ';', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            List<string> chunks = baseSplit
+                .Select(chunk => Regex.Replace(chunk, @"^(\d+[\).\s-]+|[-•*]+\s*)", string.Empty).Trim())
+                .Where(chunk => !string.IsNullOrWhiteSpace(chunk))
+                .ToList();
+
+            if (chunks.Count <= 1 && normalized.Contains(',', StringComparison.Ordinal))
+            {
+                chunks = normalized
+                    .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(chunk => Regex.Replace(chunk, @"^(\d+[\).\s-]+|[-•*]+\s*)", string.Empty).Trim())
+                    .Where(chunk => !string.IsNullOrWhiteSpace(chunk))
+                    .ToList();
+            }
+
+            return chunks;
         }
 
         private static bool TryGetProperty(JsonElement root, out JsonElement value, params string[] names)
@@ -675,4 +755,5 @@ namespace ServerFood.Services
         }
     }
 }
+
 
