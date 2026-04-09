@@ -579,12 +579,15 @@ namespace AppFood.Views
 
         private void RenderQuickDishTypeChips()
         {
-            QuickDishTypeChipsContainer.Children.Clear();
-            foreach ((string label, string dishType) in _quickDishTypeFilters)
+            QuickDishTypeGrid.Children.Clear();
+            for (int index = 0; index < _quickDishTypeFilters.Length; index++)
             {
+                (string label, string dishType) = _quickDishTypeFilters[index];
                 bool isSelected = _selectedDishTypes.Contains(dishType);
                 Button chip = BuildQuickDishTypeChip(label, dishType, isSelected);
-                QuickDishTypeChipsContainer.Children.Add(chip);
+                Grid.SetRow(chip, index / 2);
+                Grid.SetColumn(chip, index % 2);
+                QuickDishTypeGrid.Children.Add(chip);
             }
         }
 
@@ -618,16 +621,16 @@ namespace AppFood.Views
             Button chip = new()
             {
                 Text = label,
-                FontSize = 14,
-                HeightRequest = 38,
-                CornerRadius = 19,
-                Padding = new Thickness(14, 0),
-                Margin = new Thickness(0, 0, 2, 0),
+                FontSize = 16,
+                HeightRequest = 48,
+                CornerRadius = 24,
+                Padding = new Thickness(12, 0),
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Fill,
                 BackgroundColor = isSelected ? Color.FromArgb("#DDEBCF") : Color.FromArgb("#FFFFFF"),
                 BorderColor = isSelected ? Color.FromArgb("#BFD7AB") : Color.FromArgb("#DADDD5"),
                 BorderWidth = 1,
-                TextColor = isSelected ? Color.FromArgb("#4F7B46") : Color.FromArgb("#4B5450"),
-                MinimumWidthRequest = 110
+                TextColor = isSelected ? Color.FromArgb("#4F7B46") : Color.FromArgb("#4B5450")
             };
 
             chip.CommandParameter = dishType;
