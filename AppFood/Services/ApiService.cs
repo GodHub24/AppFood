@@ -54,7 +54,7 @@ namespace AppFood.Services
         public ApiService()
         {
             _baseUrls = ResolveBaseUrls();
-            _httpClient = new HttpClient(CreateHttpHandler()) { Timeout = TimeSpan.FromSeconds(20) };
+            _httpClient = new HttpClient(CreateHttpHandler()) { Timeout = TimeSpan.FromSeconds(90) };
         }
 
         public async Task<(List<MetadataItem> diseases, List<MetadataItem> allergens)> GetMetadataAsync()
@@ -431,7 +431,14 @@ namespace AppFood.Services
             string message = "Не удалось подключиться к серверу. Проверьте интернет и доступность https://api.delvian.ru.";
             if (lastTransportException is TaskCanceledException)
             {
-                message = "Сервер недоступен или отвечает слишком долго. Проверьте интернет и повторите попытку.";
+                if (relativePath.StartsWith("generation/recipe", StringComparison.OrdinalIgnoreCase))
+                {
+                    message = "Генерация заняла больше времени, чем обычно. Попробуйте ещё раз через несколько секунд.";
+                }
+                else
+                {
+                    message = "Сервер недоступен или отвечает слишком долго. Проверьте интернет и повторите попытку.";
+                }
             }
 
             return ApiResult<T>.Fail(message);
