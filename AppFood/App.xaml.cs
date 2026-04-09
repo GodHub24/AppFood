@@ -21,11 +21,39 @@ namespace AppFood
 
         public static void SetRootPage(Page page)
         {
-            Window? window = Current?.Windows.FirstOrDefault();
-            if (window is not null)
+            if (MainThread.IsMainThread)
             {
-                window.Page = page;
+                Window? window = Current?.Windows.FirstOrDefault();
+                if (window is not null)
+                {
+                    window.Page = page;
+                }
+
+                return;
             }
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                Window? window = Current?.Windows.FirstOrDefault();
+                if (window is not null)
+                {
+                    window.Page = page;
+                }
+            });
+        }
+
+        public static Task SetRootPageAsync(Page page)
+        {
+            return MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                Window? window = Current?.Windows.FirstOrDefault();
+                if (window is null)
+                {
+                    throw new InvalidOperationException("Active app window is not available.");
+                }
+
+                window.Page = page;
+            });
         }
 
         private static async Task TryRestoreSessionAndSwitchRootAsync(Window window)

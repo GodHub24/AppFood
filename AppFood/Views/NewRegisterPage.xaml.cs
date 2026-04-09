@@ -230,6 +230,7 @@ namespace AppFood.Views
                 return;
             }
 
+            bool switchedToShell = false;
             try
             {
                 SetRegistrationBusy(true);
@@ -338,7 +339,8 @@ namespace AppFood.Views
                     Diseases = newUser.Diseases.ToList()
                 });
 
-                App.SetRootPage(new AppShell());
+                await App.SetRootPageAsync(new AppShell());
+                switchedToShell = true;
             }
             catch (Exception ex)
             {
@@ -350,7 +352,10 @@ namespace AppFood.Views
             }
             finally
             {
-                SetRegistrationBusy(false);
+                if (!switchedToShell)
+                {
+                    SetRegistrationBusy(false);
+                }
             }
         }
 

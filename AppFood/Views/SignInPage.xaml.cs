@@ -48,6 +48,7 @@ namespace AppFood.Views
                 return;
             }
 
+            bool switchedToShell = false;
             try
             {
                 SetBusy(true);
@@ -62,7 +63,8 @@ namespace AppFood.Views
                 AppSession.SetCurrentUser(result.UserId, result.Nickname);
                 AppSession.SetProfile(result.Profile);
 
-                App.SetRootPage(new AppShell());
+                await App.SetRootPageAsync(new AppShell());
+                switchedToShell = true;
             }
             catch (Exception ex)
             {
@@ -74,7 +76,10 @@ namespace AppFood.Views
             }
             finally
             {
-                SetBusy(false);
+                if (!switchedToShell)
+                {
+                    SetBusy(false);
+                }
             }
         }
 
