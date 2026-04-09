@@ -230,10 +230,11 @@ namespace AppFood.Views
 
             if (_selectedMealTypes.Contains(value))
             {
-                _selectedMealTypes.Remove(value);
+                _selectedMealTypes.Clear();
             }
             else
             {
+                _selectedMealTypes.Clear();
                 _selectedMealTypes.Add(value);
             }
 
@@ -249,10 +250,11 @@ namespace AppFood.Views
 
             if (_selectedDishTypes.Contains(value))
             {
-                _selectedDishTypes.Remove(value);
+                _selectedDishTypes.Clear();
             }
             else
             {
+                _selectedDishTypes.Clear();
                 _selectedDishTypes.Add(value);
             }
 
@@ -500,11 +502,9 @@ namespace AppFood.Views
 
             return new GenerationFormInput
             {
-                DishName = string.IsNullOrWhiteSpace(DishNameEntry.Text)
-                    ? "Домашний рецепт"
-                    : DishNameEntry.Text.Trim(),
+                DishName = (DishNameEntry.Text ?? string.Empty).Trim(),
                 MealType = mealType,
-                DishTypes = _selectedDishTypes.ToList(),
+                DishTypes = _selectedDishTypes.Take(1).ToList(),
                 IncludeProducts = include,
                 ExcludeProducts = exclude,
                 CostBudget = cost,

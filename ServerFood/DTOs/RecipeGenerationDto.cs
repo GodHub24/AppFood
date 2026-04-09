@@ -7,18 +7,23 @@ namespace ServerFood.DTOs
         [Range(0, int.MaxValue)]
         public int UserId { get; set; }
 
-        [Required]
-        [StringLength(120, MinimumLength = 2)]
+        [StringLength(120)]
         public string DishName { get; set; } = string.Empty;
 
         [StringLength(50)]
         public string MealType { get; set; } = string.Empty;
+
+        [MaxLength(8)]
+        public List<string> DishTypes { get; set; } = new();
 
         [StringLength(1000)]
         public string IncludeProducts { get; set; } = string.Empty;
 
         [StringLength(1000)]
         public string ExcludeProducts { get; set; } = string.Empty;
+
+        [Range(0, 100000)]
+        public int CostBudget { get; set; }
 
         [MaxLength(20)]
         public List<string> Vitamins { get; set; } = new();

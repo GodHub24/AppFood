@@ -55,16 +55,17 @@ namespace AppFood.Factories
             return new RecipeGenerationRequest
             {
                 UserId = userId,
-                DishName = string.IsNullOrWhiteSpace(input.DishName) ? "Домашний рецепт" : input.DishName.Trim(),
+                DishName = string.IsNullOrWhiteSpace(input.DishName) ? string.Empty : input.DishName.Trim(),
                 MealType = string.IsNullOrWhiteSpace(input.MealType) ? "Любой" : input.MealType.Trim(),
                 DishTypes = input.DishTypes
                     .Select(x => x.Trim())
                     .Where(x => !string.IsNullOrWhiteSpace(x))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Take(1)
                     .ToList(),
                 IncludeProducts = includeProducts,
                 ExcludeProducts = input.ExcludeProducts?.Trim() ?? string.Empty,
-                CostBudget = input.CostBudget,
+                CostBudget = Math.Max(0, input.CostBudget),
                 Vitamins = mergedVitamins,
                 Calories = input.Calories,
                 Portions = Math.Max(1, input.Portions),

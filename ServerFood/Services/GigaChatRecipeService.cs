@@ -53,11 +53,6 @@ namespace ServerFood.Services
         {
             RecipeGenerationRequest normalized = NormalizeRequest(request);
 
-            if (string.IsNullOrWhiteSpace(normalized.DishName))
-            {
-                throw new InvalidOperationException("Dish name is required for generation.");
-            }
-
             _ = ResolveApiKey();
 
             string prompt = BuildPrompt(normalized);
@@ -293,8 +288,15 @@ namespace ServerFood.Services
                 UserId = Math.Max(0, request.UserId),
                 DishName = InputSanitizer.Clean(request.DishName, 120),
                 MealType = InputSanitizer.Clean(request.MealType, 50),
+                DishTypes = request.DishTypes
+                    .Select(value => InputSanitizer.Clean(value, 50))
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Take(1)
+                    .ToList(),
                 IncludeProducts = InputSanitizer.Clean(request.IncludeProducts, 1000),
                 ExcludeProducts = InputSanitizer.Clean(request.ExcludeProducts, 1000),
+                CostBudget = Math.Clamp(request.CostBudget, 0, 100000),
                 Vitamins = InputSanitizer.CleanList(request.Vitamins, maxItems: 20, maxItemLength: 50),
                 Calories = Math.Clamp(request.Calories, 0, 5000),
                 Portions = Math.Clamp(request.Portions, 1, 20),
@@ -328,11 +330,11 @@ namespace ServerFood.Services
             }
 
             string title = InputSanitizer.Clean(
-                GetString(root, ResolveFallbackValue(request.DishName), "title", "name", "dishName", "dish"),
+                GetString(root, string.Empty, "title", "name", "dishName", "dish"),
                 200);
             if (string.IsNullOrWhiteSpace(title))
             {
-                title = "Новый рецепт";
+                title = BuildFallbackTitle(request);
             }
 
             string imageUrlRaw = GetString(root, string.Empty, "imageUrl", "image_url", "image", "photoUrl", "pictureUrl");
@@ -427,11 +429,7 @@ namespace ServerFood.Services
 
         private static GeneratedRecipeDto BuildFallbackGeneratedRecipeFromText(string modelContent, RecipeGenerationRequest request)
         {
-            string title = InputSanitizer.Clean(ResolveFallbackValue(request.DishName), 200);
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                title = "Новый рецепт";
-            }
+            string title = BuildFallbackTitle(request);
 
             List<string> ingredients = InputSanitizer.CleanList(
                 SplitNaturalList(request.IncludeProducts).Concat(request.FridgeProducts).ToList(),
@@ -504,10 +502,14 @@ namespace ServerFood.Services
         {
             StringBuilder sb = new();
             sb.AppendLine("Generate a recipe strictly matching the user constraints.");
-            sb.AppendLine($"Dish name: {request.DishName}");
+            sb.AppendLine(string.IsNullOrWhiteSpace(request.DishName)
+                ? "Dish name: invent a clear and specific recipe title."
+                : $"Dish name: {request.DishName}");
             sb.AppendLine($"Meal type: {request.MealType}");
+            sb.AppendLine($"Dish type: {(request.DishTypes.Count == 0 ? "Not specified" : request.DishTypes[0])}");
             sb.AppendLine($"Include products: {request.IncludeProducts}");
             sb.AppendLine($"Exclude products: {request.ExcludeProducts}");
+            sb.AppendLine($"Budget limit (RUB): {request.CostBudget}");
             sb.AppendLine($"Fridge mode: {request.FridgeMode}");
             sb.AppendLine($"Fridge products: {string.Join(", ", request.FridgeProducts)}");
             sb.AppendLine($"Calories: {request.Calories}");
@@ -531,6 +533,57 @@ namespace ServerFood.Services
         private static string ResolveFallbackValue(string? raw)
         {
             return string.IsNullOrWhiteSpace(raw) ? "Not specified" : raw.Trim();
+        }
+
+        private static string BuildFallbackTitle(RecipeGenerationRequest request)
+        {
+            static bool IsGeneric(string value)
+            {
+                return string.Equals(value, "Домашний рецепт", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(value, "Адаптированный домашний рецепт", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(value, "Not specified", StringComparison.OrdinalIgnoreCase);
+            }
+
+            string requested = InputSanitizer.Clean(request.DishName, 120);
+            if (!string.IsNullOrWhiteSpace(requested) && !IsGeneric(requested))
+            {
+                return requested;
+            }
+
+            string dishType = request.DishTypes.FirstOrDefault() ?? string.Empty;
+            dishType = InputSanitizer.Clean(dishType, 60);
+
+            string mealType = InputSanitizer.Clean(request.MealType, 60);
+            if (string.Equals(mealType, "Любой", StringComparison.OrdinalIgnoreCase))
+            {
+                mealType = string.Empty;
+            }
+
+            string firstIngredient = SplitNaturalList(request.IncludeProducts)
+                .Select(item => InputSanitizer.Clean(item, 60))
+                .FirstOrDefault(item => !string.IsNullOrWhiteSpace(item)) ?? string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(dishType) && !string.IsNullOrWhiteSpace(firstIngredient))
+            {
+                return $"{dishType} с {firstIngredient}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(dishType))
+            {
+                return $"{dishType} от Delvian AI";
+            }
+
+            if (!string.IsNullOrWhiteSpace(firstIngredient))
+            {
+                return $"Авторский рецепт с {firstIngredient}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(mealType))
+            {
+                return $"{mealType} от Delvian AI";
+            }
+
+            return "Авторский рецепт от Delvian AI";
         }
 
         private static string BuildFallbackImageUrl(string seedSource)

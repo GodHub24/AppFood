@@ -181,7 +181,7 @@ namespace AppFood.ViewModels
                 return GenerationOperationResult.Fail(preValidationError);
             }
 
-            string imageQuery = string.IsNullOrWhiteSpace(request.DishName) ? "Домашний рецепт" : request.DishName;
+            string imageQuery = BuildImageQuery(request);
             Task<ApiResult<RecipeGenerationResponse>> recipeTask = GenerateRecipeWithRetryAsync(request);
             Task<ApiResult<string>> imageTask = _apiService.GetRecipeImageByGetAsync(imageQuery);
 
@@ -582,6 +582,32 @@ namespace AppFood.ViewModels
                    message.Contains("Сервер временно недоступен", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("Генерация заняла больше времени", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("502", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string BuildImageQuery(RecipeGenerationRequest request)
+        {
+            if (!string.IsNullOrWhiteSpace(request.DishName))
+            {
+                return request.DishName;
+            }
+
+            if (request.DishTypes.Count > 0 && !string.IsNullOrWhiteSpace(request.DishTypes[0]))
+            {
+                return request.DishTypes[0];
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.IncludeProducts))
+            {
+                return request.IncludeProducts;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.MealType) &&
+                !string.Equals(request.MealType, "Любой", StringComparison.OrdinalIgnoreCase))
+            {
+                return request.MealType;
+            }
+
+            return "Авторский рецепт";
         }
 
         private static List<string> SplitTerms(string? raw)
