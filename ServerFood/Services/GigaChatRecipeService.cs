@@ -313,20 +313,38 @@ namespace ServerFood.Services
             };
         }
 
-                private static GeneratedRecipeDto ParseGeneratedRecipe(string modelContent, RecipeGenerationRequest request)
+        private static GeneratedRecipeDto ParseGeneratedRecipe(string modelContent, RecipeGenerationRequest request)
         {
-            string json = ExtractJson(modelContent);
-            using JsonDocument document = JsonDocument.Parse(json);
-            JsonElement root = SelectPayloadRoot(document.RootElement);
-
-            string title = GetRequiredString(root, "AI service did not return recipe title.", "title", "name", "dishName", "dish");
-            string imageUrlRaw = GetRequiredString(root, "AI service did not return recipe image.", "imageUrl", "image_url", "image", "photoUrl", "pictureUrl");
-            if (!InputSanitizer.TryGetSafeHttpUri(imageUrlRaw, out Uri? imageUri) || imageUri is null || imageUri.Scheme != Uri.UriSchemeHttps)
+            JsonElement root;
+            try
             {
-                throw new InvalidOperationException("AI service returned an unsafe image link.");
+                string json = ExtractJson(modelContent);
+                using JsonDocument document = JsonDocument.Parse(json);
+                root = SelectPayloadRoot(document.RootElement).Clone();
+            }
+            catch (JsonException)
+            {
+                return BuildFallbackGeneratedRecipeFromText(modelContent, request);
             }
 
-            string description = InputSanitizer.Clean(GetString(root, "Рецепт сгенерирован AI-сервисом.", "description", "summary"), 2000);
+            string title = InputSanitizer.Clean(
+                GetString(root, ResolveFallbackValue(request.DishName), "title", "name", "dishName", "dish"),
+                200);
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                title = "Новый рецепт";
+            }
+
+            string imageUrlRaw = GetString(root, string.Empty, "imageUrl", "image_url", "image", "photoUrl", "pictureUrl");
+            string imageUrl = InputSanitizer.TryGetSafeHttpUri(imageUrlRaw, out Uri? imageUri) &&
+                              imageUri is not null &&
+                              imageUri.Scheme == Uri.UriSchemeHttps
+                ? imageUri.ToString()
+                : BuildFallbackImageUrl(title);
+
+            string description = InputSanitizer.Clean(
+                GetString(root, "Рецепт сгенерирован AI-сервисом.", "description", "summary"),
+                2000);
 
             List<string> ingredientsRaw = GetStringList(
                 root,
@@ -384,10 +402,10 @@ namespace ServerFood.Services
 
             return new GeneratedRecipeDto
             {
-                Title = InputSanitizer.Clean(title, 200),
+                Title = title,
                 AuthorName = "AI Chef",
                 Description = description,
-                ImageUrl = imageUri.ToString(),
+                ImageUrl = imageUrl,
                 Price = 0,
                 Proteins = Math.Max(0, GetInt(root, request.Proteins, "proteins", "protein")),
                 Fats = Math.Max(0, GetInt(root, request.Fats, "fats", "fat")),
@@ -402,6 +420,65 @@ namespace ServerFood.Services
                 CookingTimeMinutes = Math.Clamp(GetInt(root, request.CookingTimeMinutes, "cookingTimeMinutes", "cooking_time_minutes", "cookingTime"), 1, 720),
                 SatietyIndex = Math.Clamp(GetInt(root, request.SatietyIndex, "satietyIndex", "satiety_index"), 1, 100),
                 Workout = InputSanitizer.Clean(GetString(root, request.WorkoutStage, "workout", "workoutStage"), 100),
+                Ingredients = ingredients,
+                Steps = steps
+            };
+        }
+
+        private static GeneratedRecipeDto BuildFallbackGeneratedRecipeFromText(string modelContent, RecipeGenerationRequest request)
+        {
+            string title = InputSanitizer.Clean(ResolveFallbackValue(request.DishName), 200);
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                title = "Новый рецепт";
+            }
+
+            List<string> ingredients = InputSanitizer.CleanList(
+                SplitNaturalList(request.IncludeProducts).Concat(request.FridgeProducts).ToList(),
+                maxItems: 100,
+                maxItemLength: 160);
+            if (ingredients.Count == 0)
+            {
+                ingredients.Add("Ингредиенты уточняются по описанию блюда.");
+            }
+
+            List<string> steps = InputSanitizer.CleanList(
+                SplitNaturalList(modelContent),
+                maxItems: 100,
+                maxItemLength: 300);
+            if (steps.Count == 0)
+            {
+                steps.Add("Подготовьте ингредиенты.");
+                steps.Add("Смешайте ингредиенты и приготовьте блюдо до готовности.");
+                steps.Add("Подавайте блюдо и при необходимости скорректируйте вкус.");
+            }
+
+            string description = InputSanitizer.Clean(modelContent, 2000);
+            if (string.IsNullOrWhiteSpace(description))
+            {
+                description = "Рецепт сгенерирован AI-сервисом.";
+            }
+
+            return new GeneratedRecipeDto
+            {
+                Title = title,
+                AuthorName = "AI Chef",
+                Description = description,
+                ImageUrl = BuildFallbackImageUrl(title),
+                Price = 0,
+                Proteins = request.Proteins,
+                Fats = request.Fats,
+                Carbs = request.Carbs,
+                Fiber = request.Fiber,
+                Calories = request.Calories,
+                MealType = request.MealType,
+                Portions = Math.Clamp(request.Portions, 1, 20),
+                Vitamins = ResolveFallbackValue(string.Join(", ", request.Vitamins)),
+                MacroElements = ResolveFallbackValue(request.MacroMarker),
+                MicroElements = ResolveFallbackValue(request.MicroMarker),
+                CookingTimeMinutes = Math.Clamp(request.CookingTimeMinutes, 1, 720),
+                SatietyIndex = Math.Clamp(request.SatietyIndex, 1, 100),
+                Workout = request.WorkoutStage,
                 Ingredients = ingredients,
                 Steps = steps
             };
@@ -454,6 +531,15 @@ namespace ServerFood.Services
         private static string ResolveFallbackValue(string? raw)
         {
             return string.IsNullOrWhiteSpace(raw) ? "РќРµ СѓРєР°Р·Р°РЅРѕ" : raw.Trim();
+        }
+
+        private static string BuildFallbackImageUrl(string seedSource)
+        {
+            string safeSeed = string.IsNullOrWhiteSpace(seedSource)
+                ? "delvian-recipe"
+                : seedSource.Trim().ToLowerInvariant();
+
+            return $"https://picsum.photos/seed/{Uri.EscapeDataString(safeSeed.Replace(' ', '-'))}/1024/768";
         }
 
         private static string ExtractJson(string text)
