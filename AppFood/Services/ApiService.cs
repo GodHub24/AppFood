@@ -526,7 +526,7 @@ namespace AppFood.Services
 
                         if (!response.IsSuccessStatusCode)
                         {
-                            string parsedError = ParseError(raw) ?? "Сервер вернул ошибку.";
+                            string parsedError = ParseError(response.StatusCode, raw) ?? "Сервер вернул ошибку.";
                             if (ShouldTryNextEndpoint(response.StatusCode, raw))
                             {
                                 lastApiError = parsedError;
@@ -952,8 +952,19 @@ namespace AppFood.Services
             return host is "localhost" or "127.0.0.1" or "::1" or "10.0.2.2";
         }
 
-        private static string? ParseError(string raw)
+        private static string? ParseError(HttpStatusCode statusCode, string raw)
         {
+            int code = (int)statusCode;
+            if (code >= 500)
+            {
+                return "Сервер временно недоступен. Повторите попытку через несколько секунд.";
+            }
+
+            if (statusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout)
+            {
+                return "Сервер отвечает слишком долго. Повторите попытку через несколько секунд.";
+            }
+
             if (string.IsNullOrWhiteSpace(raw))
             {
                 return null;
@@ -971,7 +982,7 @@ namespace AppFood.Services
 
             if (LooksLikeHtml(raw))
             {
-                return "Сервер вернул нестандартный ответ. Проверьте подключение и повторите попытку.";
+                return "Сервер временно недоступен. Повторите попытку через несколько секунд.";
             }
 
             try

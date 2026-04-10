@@ -597,6 +597,7 @@ namespace AppFood.ViewModels
             return message.Contains("Не удалось подключиться к серверу", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("Сервер недоступен", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("Сервер временно недоступен", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("Сервер вернул нестандартный ответ", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("Генерация заняла больше времени", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("AI service is temporarily unavailable", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("AI service returned an error during recipe generation", StringComparison.OrdinalIgnoreCase) ||
