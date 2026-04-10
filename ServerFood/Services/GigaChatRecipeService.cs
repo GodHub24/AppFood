@@ -251,6 +251,9 @@ namespace ServerFood.Services
             try
             {
                 string prompt = $"Food photo of '{recipeTitle}', realistic dish, ingredients: {string.Join(", ", ingredients.Take(8))}, no text, no watermark.";
+                using CancellationTokenSource imageTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                imageTimeoutCts.CancelAfter(TimeSpan.FromSeconds(20));
+
                 string raw = await InvokeFalModelAsync(
                     _options.Fal.ImageModel,
                     new
@@ -259,7 +262,7 @@ namespace ServerFood.Services
                         num_images = 1,
                         image_size = "landscape_4_3"
                     },
-                    cancellationToken);
+                    imageTimeoutCts.Token);
 
                 string imageUrl = TryExtractImageUrl(raw);
                 if (InputSanitizer.TryGetSafeHttpUri(imageUrl, out Uri? uri) &&
@@ -268,6 +271,10 @@ namespace ServerFood.Services
                 {
                     return uri.ToString();
                 }
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogWarning("fal.ai image generation timed out after 20s, fallback image URL will be used.");
             }
             catch (Exception ex)
             {
