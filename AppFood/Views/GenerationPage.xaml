@@ -377,31 +377,6 @@
                                    HeightRequest="52"
                                    BackgroundColor="#FFFFFF" />
 
-                            <Grid ColumnDefinitions="*,86"
-                                  ColumnSpacing="10">
-                                <Label x:Name="SatietyLabel"
-                                       Text="Индекс насыщения: 72"
-                                       FontSize="16"
-                                       FontAttributes="Bold"
-                                       TextColor="#2E3A2F"
-                                       VerticalTextAlignment="Center" />
-                                <Entry Grid.Column="1"
-                                       x:Name="SatietyEntry"
-                                       Text="72"
-                                       Keyboard="Numeric"
-                                       Completed="OnSatietyEntryCompleted"
-                                       HeightRequest="44"
-                                       HorizontalTextAlignment="Center"
-                                       BackgroundColor="#FFFFFF" />
-                            </Grid>
-                            <Slider x:Name="SatietySlider"
-                                    Minimum="1"
-                                    Maximum="100"
-                                    Value="72"
-                                    MinimumTrackColor="#78A95A"
-                                    MaximumTrackColor="#E7E7E2"
-                                    ThumbColor="#F7941D"
-                                    ValueChanged="OnSatietySliderChanged" />
                         </VerticalStackLayout>
                     </Border>
 

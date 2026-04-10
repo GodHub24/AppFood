@@ -427,20 +427,34 @@ namespace AppFood.Views
 
                 row.Add(new Label
                 {
-                    Text = (index + 1).ToString(),
-                    FontSize = 30,
+                    Text = (index + 1).ToString() + ".",
+                    FontSize = 28,
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Color.FromArgb("#F7941D"),
                     VerticalTextAlignment = TextAlignment.Start
                 }, 0, 0);
 
-                row.Add(new Label
+                row.Add(new VerticalStackLayout
                 {
-                    Text = steps[index],
-                    FontSize = 14,
-                    LineHeight = 1.34,
-                    LineBreakMode = LineBreakMode.WordWrap,
-                    TextColor = Color.FromArgb("#3D4541")
+                    Spacing = 2,
+                    Children =
+                    {
+                        new Label
+                        {
+                            Text = $"Шаг {index + 1}",
+                            FontSize = 13,
+                            FontAttributes = FontAttributes.Bold,
+                            TextColor = Color.FromArgb("#6E756F")
+                        },
+                        new Label
+                        {
+                            Text = steps[index],
+                            FontSize = 14,
+                            LineHeight = 1.34,
+                            LineBreakMode = LineBreakMode.WordWrap,
+                            TextColor = Color.FromArgb("#3D4541")
+                        }
+                    }
                 }, 1, 0);
 
                 StepsContainer.Children.Add(row);

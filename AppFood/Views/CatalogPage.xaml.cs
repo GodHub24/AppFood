@@ -149,12 +149,18 @@ namespace AppFood.Views
 
         private async void OnAnalyzeByPhotoClicked(object? sender, EventArgs e)
         {
+            string? capturedPhotoPath = null;
             try
             {
-                FileResult? pick = await FilePicker.Default.PickAsync(new PickOptions
+                if (!MediaPicker.Default.IsCaptureSupported)
                 {
-                    PickerTitle = "Выберите фото холодильника",
-                    FileTypes = FilePickerFileType.Images
+                    await DisplayAlertAsync("Камера недоступна", "На этом устройстве нельзя сделать фото из приложения.", "ОК");
+                    return;
+                }
+
+                FileResult? pick = await MediaPicker.Default.CapturePhotoAsync(new MediaPickerOptions
+                {
+                    Title = "Сфотографируйте холодильник"
                 });
 
                 if (pick is null)
@@ -162,7 +168,14 @@ namespace AppFood.Views
                     return;
                 }
 
-                ApiResult<FridgeAnalyzeResponse> analysis = await _apiService.AnalyzeFridgeAsync(pick.FullPath, string.Empty);
+                capturedPhotoPath = Path.Combine(FileSystem.CacheDirectory, $"fridge-{Guid.NewGuid():N}.jpg");
+                await using (Stream source = await pick.OpenReadAsync())
+                await using (FileStream destination = File.Create(capturedPhotoPath))
+                {
+                    await source.CopyToAsync(destination);
+                }
+
+                ApiResult<FridgeAnalyzeResponse> analysis = await _apiService.AnalyzeFridgeAsync(capturedPhotoPath, string.Empty);
                 if (!analysis.Success || analysis.Data is null)
                 {
                     await DisplayAlertAsync("Ошибка", analysis.ErrorMessage, "ОК");
@@ -194,9 +207,35 @@ namespace AppFood.Views
                 ApplySearch();
                 await DisplayAlertAsync("Готово", $"Добавлено продуктов: {added}", "ОК");
             }
+            catch (FeatureNotSupportedException)
+            {
+                await DisplayAlertAsync("Камера недоступна", "Функция камеры не поддерживается на этом устройстве.", "ОК");
+            }
+            catch (PermissionException)
+            {
+                await DisplayAlertAsync("Нет доступа к камере", "Разрешите доступ к камере в настройках приложения.", "ОК");
+            }
+            catch (TaskCanceledException)
+            {
+                // User cancelled camera capture.
+            }
             catch (Exception)
             {
                 await DisplayAlertAsync("Ошибка", "Не удалось обработать фото. Попробуйте другое изображение.", "ОК");
+            }
+            finally
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(capturedPhotoPath) && File.Exists(capturedPhotoPath))
+                    {
+                        File.Delete(capturedPhotoPath);
+                    }
+                }
+                catch
+                {
+                    // Ignore temp file cleanup errors.
+                }
             }
         }
 

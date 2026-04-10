@@ -121,18 +121,6 @@
                    FontSize="13"
                    TextColor="#828985" />
 
-            <Border IsVisible="{Binding HasSecondaryNutritionBadge}"
-                    Padding="12,5"
-                    HorizontalOptions="Start"
-                    BackgroundColor="#ECF2E5"
-                    StrokeThickness="0"
-                    StrokeShape="RoundRectangle 16">
-                <Label Text="{Binding SecondaryNutritionBadge}"
-                       FontSize="12"
-                       FontAttributes="Bold"
-                       TextColor="#467145" />
-            </Border>
-
             <Button IsVisible="{Binding Source={x:Reference Root}, Path=ShowPrimaryButton}"
                     Text="{Binding Source={x:Reference Root}, Path=PrimaryButtonText}"
                     HeightRequest="42"

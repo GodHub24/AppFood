@@ -41,7 +41,6 @@ namespace AppFood.Views
             UpdateCostLabel();
             UpdateTimeLabels();
             UpdateMacroLabels();
-            UpdateSatietyLabel();
             UpdateServings();
 
             SetActiveTab(isBasicTab: true);
@@ -348,25 +347,6 @@ namespace AppFood.Views
             UpdateMacroLabels();
         }
 
-        private void OnSatietySliderChanged(object? sender, ValueChangedEventArgs e)
-        {
-            SatietyEntry.Text = ((int)SatietySlider.Value).ToString();
-            UpdateSatietyLabel();
-        }
-
-        private void OnSatietyEntryCompleted(object? sender, EventArgs e)
-        {
-            if (!int.TryParse(SatietyEntry.Text, out int value))
-            {
-                value = 72;
-            }
-
-            value = Math.Clamp(value, (int)SatietySlider.Minimum, (int)SatietySlider.Maximum);
-            SatietySlider.Value = value;
-            SatietyEntry.Text = value.ToString();
-            UpdateSatietyLabel();
-        }
-
         private void UpdateCostLabel()
         {
             int cost = (int)Math.Round(CostSlider.Value);
@@ -389,11 +369,6 @@ namespace AppFood.Views
             FatsLabel.Text = $"Жиры: {FormatSliderValue(FatsSlider.Value, FatsSlider.Minimum)} г";
             CarbsLabel.Text = $"Углеводы: {FormatSliderValue(CarbsSlider.Value, CarbsSlider.Minimum)} г";
             FiberLabel.Text = $"Клетчатка: {FormatSliderValue(FiberSlider.Value, FiberSlider.Minimum)} г";
-        }
-
-        private void UpdateSatietyLabel()
-        {
-            SatietyLabel.Text = $"Индекс насыщения: {(int)SatietySlider.Value}";
         }
 
         private void UpdateServings()
@@ -520,7 +495,7 @@ namespace AppFood.Views
                 MacroMarker = macroMarker,
                 MicroMarker = microMarker,
                 PromptInstruction = promptInstruction,
-                SatietyIndex = (int)Math.Round(SatietySlider.Value),
+                SatietyIndex = 72,
                 FridgeMode = AppSession.FridgeUsageMode
             };
         }
