@@ -214,7 +214,8 @@ namespace ServerFood.Services
                 "Return JSON only, without markdown or comments. " +
                 "Required fields: title, imageUrl, ingredients, steps. " +
                 "imageUrl must be an HTTPS URL of the prepared dish. " +
-                "Also include vitamins, macroElements and microElements.";
+                "Also include vitamins, macroElements and microElements. " +
+                "Steps must be concrete and unique for this dish, not generic placeholders.";
 
             ChatCompletionsRequest payload = new()
             {
@@ -236,11 +237,14 @@ namespace ServerFood.Services
                 }
             };
 
-            string payloadJson = JsonSerializer.Serialize(payload, JsonOptions);
-            const int maxAttempts = 3;
+            const int maxAttempts = 4;
 
             for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
+                string attemptPrompt = BuildAttemptPrompt(prompt, attempt);
+                payload.Messages[1].Content = $"{attemptPrompt}\n\n{formatInstructions}";
+                string payloadJson = JsonSerializer.Serialize(payload, JsonOptions);
+
                 using HttpRequestMessage apiRequest = new(HttpMethod.Post, _options.ApiUrl);
                 apiRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
                 apiRequest.Content = new StringContent(payloadJson, Encoding.UTF8, "application/json");
@@ -260,7 +264,27 @@ namespace ServerFood.Services
                         throw new InvalidOperationException("AI service returned an empty response.");
                     }
 
-                    return ParseGeneratedRecipe(content, request);
+                    GeneratedRecipeDto parsed = ParseGeneratedRecipe(content, request);
+                    if (IsRecipeDetailedEnough(parsed, out string reason))
+                    {
+                        return parsed;
+                    }
+
+                    _logger.LogWarning(
+                        "AI recipe content insufficient. Attempt={Attempt}; Reason={Reason}; Steps={Steps}; Ingredients={Ingredients}; Title={Title}",
+                        attempt,
+                        reason,
+                        parsed.Steps.Count,
+                        parsed.Ingredients.Count,
+                        Truncate(parsed.Title, 120));
+
+                    if (attempt == maxAttempts)
+                    {
+                        throw new InvalidOperationException("AI вернул неполный рецепт. Повторите генерацию.");
+                    }
+
+                    await Task.Delay(TimeSpan.FromMilliseconds(350 * attempt), cancellationToken);
+                    continue;
                 }
 
                 bool canRetry = attempt < maxAttempts && IsTransient(response.StatusCode);
@@ -397,18 +421,10 @@ namespace ServerFood.Services
                 stepsRaw.AddRange(SplitNaturalList(modelContent));
             }
 
-            if (stepsRaw.Count == 0)
-            {
-                stepsRaw.Add("Подготовьте ингредиенты.");
-                stepsRaw.Add("Смешайте ингредиенты и приготовьте блюдо до готовности.");
-                stepsRaw.Add("Подавайте блюдо и при необходимости скорректируйте вкус.");
-            }
-
             List<string> steps = NormalizeSteps(InputSanitizer.CleanList(
                 stepsRaw,
                 maxItems: 100,
                 maxItemLength: 300));
-            steps = EnsureDetailedSteps(steps, request, ingredients, title, description);
 
             return new GeneratedRecipeDto
             {
@@ -453,7 +469,6 @@ namespace ServerFood.Services
                 SplitNaturalList(modelContent),
                 maxItems: 100,
                 maxItemLength: 300));
-            steps = EnsureDetailedSteps(steps, request, ingredients, title, modelContent);
 
             string description = InputSanitizer.Clean(modelContent, 2000);
             if (string.IsNullOrWhiteSpace(description))
@@ -810,147 +825,98 @@ namespace ServerFood.Services
                 .ToList();
         }
 
-        private static List<string> EnsureDetailedSteps(
-            List<string> aiSteps,
-            RecipeGenerationRequest request,
-            List<string> ingredients,
-            string title,
-            string description)
+        private static string BuildAttemptPrompt(string basePrompt, int attempt)
         {
-            List<string> normalized = NormalizeSteps(aiSteps);
-            if (normalized.Count >= 4)
+            if (attempt <= 1)
             {
-                return normalized.Take(12).ToList();
+                return basePrompt;
             }
 
-            List<string> generated = BuildDetailedFallbackSteps(request, ingredients, title, description);
-            HashSet<string> keys = normalized
-                .Select(BuildStepDedupeKey)
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .ToHashSet(StringComparer.Ordinal);
-
-            foreach (string step in generated)
-            {
-                string candidate = InputSanitizer.Clean(step, 300);
-                if (string.IsNullOrWhiteSpace(candidate))
-                {
-                    continue;
-                }
-
-                string key = BuildStepDedupeKey(candidate);
-                if (string.IsNullOrWhiteSpace(key) || !keys.Add(key))
-                {
-                    continue;
-                }
-
-                normalized.Add(candidate);
-                if (normalized.Count >= 8)
-                {
-                    break;
-                }
-            }
-
-            if (normalized.Count == 0)
-            {
-                normalized.AddRange(generated);
-            }
-
-            return normalized.Take(12).ToList();
+            StringBuilder sb = new();
+            sb.AppendLine(basePrompt);
+            sb.AppendLine();
+            sb.AppendLine("Regenerate the full recipe from scratch and improve quality.");
+            sb.AppendLine("Strict requirements:");
+            sb.AppendLine("- Provide at least 5 unique cooking steps.");
+            sb.AppendLine("- Every step must be specific for this dish and mention concrete actions.");
+            sb.AppendLine("- Include measurable details when relevant (minutes, heat level, texture, doneness).");
+            sb.AppendLine("- Do not output generic placeholders like 'Подготовьте ингредиенты', 'Смешайте и доведите до готовности', 'Подавайте блюдо'.");
+            sb.AppendLine("- Steps must not duplicate each other.");
+            return sb.ToString();
         }
 
-        private static List<string> BuildDetailedFallbackSteps(
-            RecipeGenerationRequest request,
-            List<string> ingredients,
-            string title,
-            string description)
+        private static bool IsRecipeDetailedEnough(GeneratedRecipeDto recipe, out string reason)
         {
-            string safeTitle = InputSanitizer.Clean(title, 120);
-            if (string.IsNullOrWhiteSpace(safeTitle))
+            if (string.IsNullOrWhiteSpace(recipe.Title) || recipe.Title.Trim().Length < 4)
             {
-                safeTitle = BuildFallbackTitle(request);
+                reason = "Title is empty or too short.";
+                return false;
             }
 
-            List<string> ingredientNames = ingredients
-                .Select(ExtractIngredientName)
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Take(6)
-                .ToList();
-
-            string ingredientLine = ingredientNames.Count > 0
-                ? string.Join(", ", ingredientNames)
-                : "основные ингредиенты";
-
-            string dishType = request.DishTypes.FirstOrDefault() ?? string.Empty;
-            string flavorContext = $"{safeTitle} {dishType} {request.MealType} {description}".ToLowerInvariant();
-
-            bool isSoup = flavorContext.Contains("суп", StringComparison.Ordinal);
-            bool isSalad = flavorContext.Contains("салат", StringComparison.Ordinal);
-            bool isDessert = flavorContext.Contains("десерт", StringComparison.Ordinal) || flavorContext.Contains("торт", StringComparison.Ordinal) || flavorContext.Contains("пирог", StringComparison.Ordinal);
-            bool isDrink = flavorContext.Contains("напит", StringComparison.Ordinal) || flavorContext.Contains("смуси", StringComparison.Ordinal) || flavorContext.Contains("коктейл", StringComparison.Ordinal);
-            bool isBaked = flavorContext.Contains("запек", StringComparison.Ordinal) || flavorContext.Contains("духов", StringComparison.Ordinal) || flavorContext.Contains("пирог", StringComparison.Ordinal);
-
-            List<string> steps = new()
+            if (recipe.Ingredients.Count < 3)
             {
-                $"Подготовьте ингредиенты для блюда «{safeTitle}»: {ingredientLine}. Промойте, очистите и нарежьте в удобный формат.",
+                reason = "Too few ingredients.";
+                return false;
+            }
+
+            List<string> steps = NormalizeSteps(recipe.Steps);
+            if (steps.Count < 4)
+            {
+                reason = "Too few steps.";
+                return false;
+            }
+
+            int genericCount = steps.Count(IsGenericPlaceholderStep);
+            if (genericCount >= Math.Max(2, steps.Count - 2))
+            {
+                reason = "Steps look generic/template.";
+                return false;
+            }
+
+            int detailedCount = steps.Count(step =>
+            {
+                string lower = step.ToLowerInvariant();
+                bool hasDuration = Regex.IsMatch(lower, @"\b\d+\s*(мин|сек|час)\b", RegexOptions.IgnoreCase);
+                bool hasTemperature = Regex.IsMatch(lower, @"\b\d{2,3}\s*°?c\b", RegexOptions.IgnoreCase);
+                bool hasTechnique = lower.Contains("обжар", StringComparison.Ordinal) ||
+                                    lower.Contains("запек", StringComparison.Ordinal) ||
+                                    lower.Contains("туш", StringComparison.Ordinal) ||
+                                    lower.Contains("вар", StringComparison.Ordinal) ||
+                                    lower.Contains("взб", StringComparison.Ordinal) ||
+                                    lower.Contains("смеш", StringComparison.Ordinal);
+                return hasDuration || hasTemperature || hasTechnique || step.Length >= 55;
+            });
+
+            if (detailedCount < Math.Max(3, steps.Count / 2))
+            {
+                reason = "Steps are not specific enough.";
+                return false;
+            }
+
+            recipe.Steps = steps.Take(12).ToList();
+            reason = string.Empty;
+            return true;
+        }
+
+        private static bool IsGenericPlaceholderStep(string step)
+        {
+            string value = step.Trim().ToLowerInvariant();
+            if (value.Length < 24)
+            {
+                return true;
+            }
+
+            string[] genericMarkers =
+            {
+                "подготовьте ингредиенты",
+                "смешайте ингредиенты",
+                "доведите до готовности",
+                "подавайте блюдо",
+                "по вкусу",
+                "при необходимости скорректируйте"
             };
 
-            if (isDrink)
-            {
-                steps.Add("Поместите ингредиенты в чашу блендера, добавьте жидкую основу и взбивайте 40-60 секунд до однородной текстуры.");
-                steps.Add("Отрегулируйте вкус: добавьте кислоту/сладость по вкусу и еще раз кратко перемешайте.");
-                steps.Add("Охладите напиток 2-3 минуты, затем подавайте сразу после приготовления.");
-            }
-            else if (isSalad)
-            {
-                steps.Add("Соберите основу салата: соедините нарезанные ингредиенты в глубокой миске, добавьте щепотку соли и аккуратно перемешайте.");
-                steps.Add("Приготовьте заправку отдельно, влейте ее в салат и перемешивайте 30-40 секунд, чтобы она равномерно покрыла все компоненты.");
-                steps.Add("Дайте салату настояться 5 минут, затем проверьте вкус и подкорректируйте специи.");
-            }
-            else if (isSoup)
-            {
-                steps.Add("В кастрюле прогрейте 1 ст. л. масла, добавьте ароматическую основу (например, лук/чеснок) и пассеруйте 2-3 минуты.");
-                steps.Add("Добавьте основные ингредиенты, перемешайте, залейте водой или бульоном и доведите до кипения.");
-                steps.Add("Уменьшите огонь до среднего и варите 15-25 минут до мягкости ингредиентов, периодически помешивая.");
-            }
-            else if (isDessert || isBaked)
-            {
-                steps.Add("Смешайте сухие и жидкие компоненты отдельно, затем объедините их до гладкой массы без крупных комков.");
-                steps.Add("Переложите массу в форму и готовьте в духовке при 175-185°C в течение 20-35 минут до готовности.");
-                steps.Add("Остудите блюдо 5-10 минут, затем добавьте финальный декор или соус перед подачей.");
-            }
-            else
-            {
-                steps.Add("Разогрейте сковороду или сотейник, добавьте немного масла и обжарьте базовые ингредиенты 3-5 минут до аромата.");
-                steps.Add("Добавьте остальные ингредиенты по очереди, помешивайте и готовьте на среднем огне 8-15 минут до нужной текстуры.");
-                steps.Add("При необходимости влейте немного воды/бульона, накройте крышкой и доведите блюдо до готовности еще 3-7 минут.");
-            }
-
-            steps.Add($"Финально попробуйте «{safeTitle}», отрегулируйте соль и специи, затем подавайте порционно в теплом виде.");
-            return NormalizeSteps(steps);
-        }
-
-        private static string ExtractIngredientName(string ingredient)
-        {
-            string value = InputSanitizer.Clean(ingredient, 120);
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return string.Empty;
-            }
-
-            int dashSeparator = value.IndexOf('—');
-            if (dashSeparator > 0)
-            {
-                return value[..dashSeparator].Trim();
-            }
-
-            int colonSeparator = value.IndexOf(':');
-            if (colonSeparator > 0)
-            {
-                return value[..colonSeparator].Trim();
-            }
-
-            return value.Trim();
+            return genericMarkers.Any(marker => value.Contains(marker, StringComparison.Ordinal));
         }
 
         private static IEnumerable<string> SplitCompositeStep(string raw)
