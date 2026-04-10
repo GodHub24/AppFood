@@ -408,12 +408,7 @@ namespace ServerFood.Services
                 stepsRaw,
                 maxItems: 100,
                 maxItemLength: 300));
-            if (steps.Count == 0)
-            {
-                steps.Add("Подготовьте ингредиенты.");
-                steps.Add("Смешайте ингредиенты и приготовьте блюдо до готовности.");
-                steps.Add("Подавайте блюдо и при необходимости скорректируйте вкус.");
-            }
+            steps = EnsureDetailedSteps(steps, request, ingredients, title, description);
 
             return new GeneratedRecipeDto
             {
@@ -458,12 +453,7 @@ namespace ServerFood.Services
                 SplitNaturalList(modelContent),
                 maxItems: 100,
                 maxItemLength: 300));
-            if (steps.Count == 0)
-            {
-                steps.Add("Подготовьте ингредиенты.");
-                steps.Add("Смешайте ингредиенты и приготовьте блюдо до готовности.");
-                steps.Add("Подавайте блюдо и при необходимости скорректируйте вкус.");
-            }
+            steps = EnsureDetailedSteps(steps, request, ingredients, title, modelContent);
 
             string description = InputSanitizer.Clean(modelContent, 2000);
             if (string.IsNullOrWhiteSpace(description))
@@ -787,28 +777,221 @@ namespace ServerFood.Services
         private static List<string> NormalizeSteps(List<string> rawSteps)
         {
             List<string> normalized = new();
+            HashSet<string> stepKeys = new(StringComparer.Ordinal);
             foreach (string rawStep in rawSteps)
             {
-                string step = InputSanitizer.Clean(rawStep, 300);
-                if (string.IsNullOrWhiteSpace(step))
+                foreach (string chunk in SplitCompositeStep(rawStep))
                 {
-                    continue;
-                }
+                    string step = InputSanitizer.Clean(chunk, 300);
+                    if (string.IsNullOrWhiteSpace(step))
+                    {
+                        continue;
+                    }
 
-                step = Regex.Replace(step, @"^\s*(шаг\s*\d+[:.)-]*|\d+[).:-]\s*|[-•*]\s*)", string.Empty, RegexOptions.IgnoreCase);
-                step = step.Trim();
-                if (string.IsNullOrWhiteSpace(step))
-                {
-                    continue;
-                }
+                    step = Regex.Replace(step, @"^\s*(шаг\s*\d+[:.)-]*|\d+[).:-]\s*|[-•*]\s*)", string.Empty, RegexOptions.IgnoreCase);
+                    step = step.Trim();
+                    if (string.IsNullOrWhiteSpace(step))
+                    {
+                        continue;
+                    }
 
-                normalized.Add(step);
+                    string dedupeKey = BuildStepDedupeKey(step);
+                    if (string.IsNullOrWhiteSpace(dedupeKey) || !stepKeys.Add(dedupeKey))
+                    {
+                        continue;
+                    }
+
+                    normalized.Add(step);
+                }
             }
 
             return normalized
-                .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Take(100)
                 .ToList();
+        }
+
+        private static List<string> EnsureDetailedSteps(
+            List<string> aiSteps,
+            RecipeGenerationRequest request,
+            List<string> ingredients,
+            string title,
+            string description)
+        {
+            List<string> normalized = NormalizeSteps(aiSteps);
+            if (normalized.Count >= 4)
+            {
+                return normalized.Take(12).ToList();
+            }
+
+            List<string> generated = BuildDetailedFallbackSteps(request, ingredients, title, description);
+            HashSet<string> keys = normalized
+                .Select(BuildStepDedupeKey)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .ToHashSet(StringComparer.Ordinal);
+
+            foreach (string step in generated)
+            {
+                string candidate = InputSanitizer.Clean(step, 300);
+                if (string.IsNullOrWhiteSpace(candidate))
+                {
+                    continue;
+                }
+
+                string key = BuildStepDedupeKey(candidate);
+                if (string.IsNullOrWhiteSpace(key) || !keys.Add(key))
+                {
+                    continue;
+                }
+
+                normalized.Add(candidate);
+                if (normalized.Count >= 8)
+                {
+                    break;
+                }
+            }
+
+            if (normalized.Count == 0)
+            {
+                normalized.AddRange(generated);
+            }
+
+            return normalized.Take(12).ToList();
+        }
+
+        private static List<string> BuildDetailedFallbackSteps(
+            RecipeGenerationRequest request,
+            List<string> ingredients,
+            string title,
+            string description)
+        {
+            string safeTitle = InputSanitizer.Clean(title, 120);
+            if (string.IsNullOrWhiteSpace(safeTitle))
+            {
+                safeTitle = BuildFallbackTitle(request);
+            }
+
+            List<string> ingredientNames = ingredients
+                .Select(ExtractIngredientName)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(6)
+                .ToList();
+
+            string ingredientLine = ingredientNames.Count > 0
+                ? string.Join(", ", ingredientNames)
+                : "основные ингредиенты";
+
+            string dishType = request.DishTypes.FirstOrDefault() ?? string.Empty;
+            string flavorContext = $"{safeTitle} {dishType} {request.MealType} {description}".ToLowerInvariant();
+
+            bool isSoup = flavorContext.Contains("суп", StringComparison.Ordinal);
+            bool isSalad = flavorContext.Contains("салат", StringComparison.Ordinal);
+            bool isDessert = flavorContext.Contains("десерт", StringComparison.Ordinal) || flavorContext.Contains("торт", StringComparison.Ordinal) || flavorContext.Contains("пирог", StringComparison.Ordinal);
+            bool isDrink = flavorContext.Contains("напит", StringComparison.Ordinal) || flavorContext.Contains("смуси", StringComparison.Ordinal) || flavorContext.Contains("коктейл", StringComparison.Ordinal);
+            bool isBaked = flavorContext.Contains("запек", StringComparison.Ordinal) || flavorContext.Contains("духов", StringComparison.Ordinal) || flavorContext.Contains("пирог", StringComparison.Ordinal);
+
+            List<string> steps = new()
+            {
+                $"Подготовьте ингредиенты для блюда «{safeTitle}»: {ingredientLine}. Промойте, очистите и нарежьте в удобный формат.",
+            };
+
+            if (isDrink)
+            {
+                steps.Add("Поместите ингредиенты в чашу блендера, добавьте жидкую основу и взбивайте 40-60 секунд до однородной текстуры.");
+                steps.Add("Отрегулируйте вкус: добавьте кислоту/сладость по вкусу и еще раз кратко перемешайте.");
+                steps.Add("Охладите напиток 2-3 минуты, затем подавайте сразу после приготовления.");
+            }
+            else if (isSalad)
+            {
+                steps.Add("Соберите основу салата: соедините нарезанные ингредиенты в глубокой миске, добавьте щепотку соли и аккуратно перемешайте.");
+                steps.Add("Приготовьте заправку отдельно, влейте ее в салат и перемешивайте 30-40 секунд, чтобы она равномерно покрыла все компоненты.");
+                steps.Add("Дайте салату настояться 5 минут, затем проверьте вкус и подкорректируйте специи.");
+            }
+            else if (isSoup)
+            {
+                steps.Add("В кастрюле прогрейте 1 ст. л. масла, добавьте ароматическую основу (например, лук/чеснок) и пассеруйте 2-3 минуты.");
+                steps.Add("Добавьте основные ингредиенты, перемешайте, залейте водой или бульоном и доведите до кипения.");
+                steps.Add("Уменьшите огонь до среднего и варите 15-25 минут до мягкости ингредиентов, периодически помешивая.");
+            }
+            else if (isDessert || isBaked)
+            {
+                steps.Add("Смешайте сухие и жидкие компоненты отдельно, затем объедините их до гладкой массы без крупных комков.");
+                steps.Add("Переложите массу в форму и готовьте в духовке при 175-185°C в течение 20-35 минут до готовности.");
+                steps.Add("Остудите блюдо 5-10 минут, затем добавьте финальный декор или соус перед подачей.");
+            }
+            else
+            {
+                steps.Add("Разогрейте сковороду или сотейник, добавьте немного масла и обжарьте базовые ингредиенты 3-5 минут до аромата.");
+                steps.Add("Добавьте остальные ингредиенты по очереди, помешивайте и готовьте на среднем огне 8-15 минут до нужной текстуры.");
+                steps.Add("При необходимости влейте немного воды/бульона, накройте крышкой и доведите блюдо до готовности еще 3-7 минут.");
+            }
+
+            steps.Add($"Финально попробуйте «{safeTitle}», отрегулируйте соль и специи, затем подавайте порционно в теплом виде.");
+            return NormalizeSteps(steps);
+        }
+
+        private static string ExtractIngredientName(string ingredient)
+        {
+            string value = InputSanitizer.Clean(ingredient, 120);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            int dashSeparator = value.IndexOf('—');
+            if (dashSeparator > 0)
+            {
+                return value[..dashSeparator].Trim();
+            }
+
+            int colonSeparator = value.IndexOf(':');
+            if (colonSeparator > 0)
+            {
+                return value[..colonSeparator].Trim();
+            }
+
+            return value.Trim();
+        }
+
+        private static IEnumerable<string> SplitCompositeStep(string raw)
+        {
+            string value = InputSanitizer.Clean(raw, 1200);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return Array.Empty<string>();
+            }
+
+            List<string> result = new();
+            foreach (string chunk in value.Split(new[] { '\n', ';', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                string[] numberedParts = Regex.Split(chunk, @"(?=\b(?:шаг\s*)?\d+\s*[).:-]\s*)", RegexOptions.IgnoreCase);
+                foreach (string part in numberedParts)
+                {
+                    string cleaned = part.Trim();
+                    if (!string.IsNullOrWhiteSpace(cleaned))
+                    {
+                        result.Add(cleaned);
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        private static string BuildStepDedupeKey(string step)
+        {
+            string value = step.ToLowerInvariant();
+            value = Regex.Replace(value, @"^\s*(шаг\s*\d+[:.)-]*|\d+[).:-]\s*|[-•*]\s*)", string.Empty, RegexOptions.IgnoreCase);
+            value = Regex.Replace(value, @"[^а-яa-z0-9\s]", " ", RegexOptions.IgnoreCase);
+            value = Regex.Replace(value, @"\b(шаг|подготовьте|ингредиенты|добавьте|затем|после|перед|подавайте|блюдо)\b", " ", RegexOptions.IgnoreCase);
+            value = Regex.Replace(value, @"\s+", " ").Trim();
+
+            if (value.Length < 12)
+            {
+                value = Regex.Replace(step.ToLowerInvariant(), @"\s+", " ").Trim();
+            }
+
+            return value;
         }
 
         private static string ExtractJson(string text)

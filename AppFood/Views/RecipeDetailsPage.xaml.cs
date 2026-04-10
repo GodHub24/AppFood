@@ -436,16 +436,9 @@ namespace AppFood.Views
 
                 row.Add(new VerticalStackLayout
                 {
-                    Spacing = 2,
+                    Spacing = 0,
                     Children =
                     {
-                        new Label
-                        {
-                            Text = $"Шаг {index + 1}",
-                            FontSize = 13,
-                            FontAttributes = FontAttributes.Bold,
-                            TextColor = Color.FromArgb("#6E756F")
-                        },
                         new Label
                         {
                             Text = steps[index],
