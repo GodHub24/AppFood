@@ -28,6 +28,38 @@ namespace AppFood.Services
         private static readonly string[] FallbackApiIps =
             ResolveFallbackApiIps();
 
+        private static readonly (string Needle, string Keyword)[] ImageKeywordHints =
+        {
+            ("куриц", "chicken"),
+            ("индейк", "turkey"),
+            ("говяд", "beef"),
+            ("свин", "pork"),
+            ("рыб", "fish"),
+            ("лосос", "salmon"),
+            ("яйц", "egg"),
+            ("сыр", "cheese"),
+            ("томат", "tomato"),
+            ("помидор", "tomato"),
+            ("огур", "cucumber"),
+            ("картоф", "potato"),
+            ("рис", "rice"),
+            ("паст", "pasta"),
+            ("макарон", "pasta"),
+            ("гриб", "mushroom"),
+            ("лук", "onion"),
+            ("чеснок", "garlic"),
+            ("морков", "carrot"),
+            ("перец", "pepper"),
+            ("броккол", "broccoli"),
+            ("авокад", "avocado"),
+            ("салат", "salad"),
+            ("суп", "soup"),
+            ("десерт", "dessert"),
+            ("торт", "cake"),
+            ("напит", "drink"),
+            ("коктейл", "drink")
+        };
+
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
         {
             PropertyNameCaseInsensitive = true
@@ -229,12 +261,20 @@ namespace AppFood.Services
                 });
         }
 
-        public async Task<ApiResult<string>> GetRecipeImageByGetAsync(string dishName)
+        public async Task<ApiResult<string>> GetRecipeImageByGetAsync(string dishName, string? ingredients = null)
         {
-            string query = Uri.EscapeDataString((dishName ?? string.Empty).Trim());
+            string title = (dishName ?? string.Empty).Trim();
+            string ingredientsText = (ingredients ?? string.Empty).Trim();
+            string combined = BuildImageContext(title, ingredientsText);
+
+            string query = Uri.EscapeDataString(combined);
+            string dishQuery = Uri.EscapeDataString(title);
+            string ingredientsQuery = Uri.EscapeDataString(ingredientsText);
             string[] endpoints =
             {
-                $"generation/recipe/image?dishName={query}",
+                $"generation/recipe/image?dishName={dishQuery}&ingredients={ingredientsQuery}&query={query}",
+                $"generation/recipe/image?dishName={dishQuery}&ingredients={ingredientsQuery}",
+                $"generation/recipe/image?dishName={dishQuery}&query={query}",
                 $"generation/recipe/image?query={query}",
                 $"generation/image?query={query}",
                 $"images/recipe?query={query}"
@@ -261,17 +301,76 @@ namespace AppFood.Services
                 }
             }
 
-            return ApiResult<string>.Ok(BuildFallbackRecipeImageUrl(dishName));
+            return ApiResult<string>.Ok(BuildFallbackRecipeImageUrl(combined));
         }
 
         public static string BuildFallbackRecipeImageUrl(string? seedSource)
         {
-            string normalizedSeed = string.IsNullOrWhiteSpace(seedSource)
-                ? "delvian-recipe"
-                : seedSource.Trim().ToLowerInvariant();
+            string normalizedSeed = (seedSource ?? string.Empty).Trim().ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(normalizedSeed))
+            {
+                return "https://picsum.photos/seed/delvian-recipe/1024/768";
+            }
 
-            string safeSeed = Uri.EscapeDataString(normalizedSeed.Replace(' ', '-'));
-            return $"https://picsum.photos/seed/{safeSeed}/1024/768";
+            HashSet<string> tags = new(StringComparer.OrdinalIgnoreCase)
+            {
+                "food",
+                "recipe"
+            };
+
+            foreach ((string needle, string keyword) in ImageKeywordHints)
+            {
+                if (normalizedSeed.Contains(needle, StringComparison.Ordinal))
+                {
+                    tags.Add(keyword);
+                }
+            }
+
+            foreach (string token in SplitImageTokens(normalizedSeed))
+            {
+                if (token.Length >= 3 && token.All(ch => ch is >= 'a' and <= 'z'))
+                {
+                    tags.Add(token);
+                    if (tags.Count >= 8)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (tags.Count <= 2)
+            {
+                string safeSeed = Uri.EscapeDataString(normalizedSeed.Replace(' ', '-'));
+                return $"https://picsum.photos/seed/{safeSeed}/1024/768";
+            }
+
+            string tagPath = string.Join(",", tags.Take(8).Select(Uri.EscapeDataString));
+            int lockSeed = Math.Abs(normalizedSeed.GetHashCode());
+            return $"https://loremflickr.com/1024/768/{tagPath}/all?lock={lockSeed}";
+        }
+
+        private static string BuildImageContext(string title, string ingredients)
+        {
+            List<string> parts = new();
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                parts.Add(title.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(ingredients))
+            {
+                parts.Add(ingredients.Trim());
+            }
+
+            string combined = string.Join(", ", parts);
+            return string.IsNullOrWhiteSpace(combined) ? "delvian recipe" : combined;
+        }
+
+        private static IEnumerable<string> SplitImageTokens(string raw)
+        {
+            return raw
+                .Split(new[] { ',', ';', ':', '.', '!', '?', '/', '\\', '|', '\n', '\r', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(value => value.Trim());
         }
 
         public string NormalizeImageUrl(string? rawImageUrl)

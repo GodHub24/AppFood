@@ -182,9 +182,13 @@ namespace AppFood.ViewModels
                 return GenerationOperationResult.Fail(preValidationError);
             }
 
-            string imageQuery = BuildImageQuery(request);
+            string imageDishName = BuildImageDishName(request);
+            string imageIngredients = BuildImageIngredients(request);
+            string imageContext = string.IsNullOrWhiteSpace(imageIngredients)
+                ? imageDishName
+                : $"{imageDishName}, {imageIngredients}";
             Task<ApiResult<RecipeGenerationResponse>> recipeTask = GenerateRecipeWithRetryAsync(request);
-            Task<ApiResult<string>> imageTask = _apiService.GetRecipeImageByGetAsync(imageQuery);
+            Task<ApiResult<string>> imageTask = _apiService.GetRecipeImageByGetAsync(imageDishName, imageIngredients);
 
             ApiResult<RecipeGenerationResponse> result = await recipeTask;
 
@@ -205,11 +209,11 @@ namespace AppFood.ViewModels
             }
             catch (TimeoutException)
             {
-                imageResult = ApiResult<string>.Ok(ApiService.BuildFallbackRecipeImageUrl(imageQuery));
+                imageResult = ApiResult<string>.Ok(ApiService.BuildFallbackRecipeImageUrl(imageContext));
             }
             catch (Exception)
             {
-                imageResult = ApiResult<string>.Ok(ApiService.BuildFallbackRecipeImageUrl(imageQuery));
+                imageResult = ApiResult<string>.Ok(ApiService.BuildFallbackRecipeImageUrl(imageContext));
             }
 
             string imageByTitle = imageResult.Success && !string.IsNullOrWhiteSpace(imageResult.Data)
@@ -593,7 +597,7 @@ namespace AppFood.ViewModels
                    message.Contains("502", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static string BuildImageQuery(RecipeGenerationRequest request)
+        private static string BuildImageDishName(RecipeGenerationRequest request)
         {
             if (!string.IsNullOrWhiteSpace(request.DishName))
             {
@@ -607,7 +611,11 @@ namespace AppFood.ViewModels
 
             if (!string.IsNullOrWhiteSpace(request.IncludeProducts))
             {
-                return request.IncludeProducts;
+                string firstProduct = SplitTerms(request.IncludeProducts).FirstOrDefault() ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(firstProduct))
+                {
+                    return firstProduct;
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(request.MealType) &&
@@ -617,6 +625,19 @@ namespace AppFood.ViewModels
             }
 
             return "Авторский рецепт";
+        }
+
+        private static string BuildImageIngredients(RecipeGenerationRequest request)
+        {
+            List<string> terms = new();
+            terms.AddRange(SplitTerms(request.IncludeProducts));
+            terms.AddRange(request.FridgeProducts
+                .Select(RecipeCardMapper.Sanitize)
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+
+            return string.Join(", ", terms
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(8));
         }
 
         private static string BuildFallbackTitle(RecipeGenerationRequest request)

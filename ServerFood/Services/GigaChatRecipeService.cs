@@ -342,13 +342,6 @@ namespace ServerFood.Services
                 title = BuildFallbackTitle(request);
             }
 
-            string imageUrlRaw = GetString(root, string.Empty, "imageUrl", "image_url", "image", "photoUrl", "pictureUrl");
-            string imageUrl = InputSanitizer.TryGetSafeHttpUri(imageUrlRaw, out Uri? imageUri) &&
-                              imageUri is not null &&
-                              imageUri.Scheme == Uri.UriSchemeHttps
-                ? imageUri.ToString()
-                : BuildFallbackImageUrl(title);
-
             string description = InputSanitizer.Clean(
                 GetString(root, "Рецепт сгенерирован AI-сервисом.", "description", "summary"),
                 2000);
@@ -379,6 +372,13 @@ namespace ServerFood.Services
                 maxItems: 100,
                 maxItemLength: 160);
             ingredients = NormalizeIngredientsWithAmounts(ingredients);
+
+            string imageUrlRaw = GetString(root, string.Empty, "imageUrl", "image_url", "image", "photoUrl", "pictureUrl");
+            string imageUrl = InputSanitizer.TryGetSafeHttpUri(imageUrlRaw, out Uri? imageUri) &&
+                              imageUri is not null &&
+                              imageUri.Scheme == Uri.UriSchemeHttps
+                ? imageUri.ToString()
+                : BuildFallbackImageUrl(title, ingredients, request.IncludeProducts);
 
             List<string> stepsRaw = GetStringList(
                 root,
@@ -476,7 +476,7 @@ namespace ServerFood.Services
                 Title = title,
                 AuthorName = "AI Chef",
                 Description = description,
-                ImageUrl = BuildFallbackImageUrl(title),
+                ImageUrl = BuildFallbackImageUrl(title, ingredients, request.IncludeProducts),
                 Price = 0,
                 Proteins = request.Proteins,
                 Fats = request.Fats,
@@ -651,13 +651,9 @@ namespace ServerFood.Services
             return "Авторский рецепт от Delvian AI";
         }
 
-        private static string BuildFallbackImageUrl(string seedSource)
+        private static string BuildFallbackImageUrl(string seedSource, IEnumerable<string>? ingredients = null, string? query = null)
         {
-            string safeSeed = string.IsNullOrWhiteSpace(seedSource)
-                ? "delvian-recipe"
-                : seedSource.Trim().ToLowerInvariant();
-
-            return $"https://picsum.photos/seed/{Uri.EscapeDataString(safeSeed.Replace(' ', '-'))}/1024/768";
+            return RecipeImageUrlBuilder.BuildUrl(seedSource, ingredients, query);
         }
 
         private static List<string> NormalizeIngredientsWithAmounts(List<string> ingredients)
