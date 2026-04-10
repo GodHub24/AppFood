@@ -34,7 +34,7 @@ require_non_empty_file() {
 
 require_non_empty_file "${SECRETS_DIR}/appfood_jwt_keyring.json" "JWT key ring"
 require_non_empty_file "${SECRETS_DIR}/appfood_db_encryption_key.txt" "DB encryption key"
-require_non_empty_file "${SECRETS_DIR}/gigachat_api_key.txt" "GigaChat API key"
+require_non_empty_file "${SECRETS_DIR}/fal_api_key.txt" "fal.ai API key"
 
 ALLOWED_HOSTS="$(read_env_value "APPFOOD_ALLOWED_HOSTS")"
 [[ -n "${ALLOWED_HOSTS}" ]] || fail "APPFOOD_ALLOWED_HOSTS must be set in ${ENV_FILE}"

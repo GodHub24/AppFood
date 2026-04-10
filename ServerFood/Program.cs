@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Security;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -139,76 +138,18 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     }
 });
 
-builder.Services.AddOptions<GigaChatOptions>()
-    .Bind(builder.Configuration.GetSection(GigaChatOptions.SectionName))
+builder.Services.AddOptions<AiProvidersOptions>()
+    .Bind(builder.Configuration.GetSection(AiProvidersOptions.SectionName))
     .ValidateDataAnnotations();
 
 builder.Services.AddOptions<AuthOptions>()
     .Bind(builder.Configuration.GetSection(AuthOptions.SectionName))
     .ValidateDataAnnotations();
 
-bool ignoreGigaChatSslErrors = builder.Configuration.GetValue<bool>("GigaChat:IgnoreSslErrors");
-
-builder.Services.AddHttpClient("GigaChat", client =>
-    {
-        client.Timeout = TimeSpan.FromSeconds(30);
-    })
-    .ConfigurePrimaryHttpMessageHandler(() =>
-    {
-        HttpClientHandler handler = new();
-
-        HashSet<string> gigaChatHosts = new(StringComparer.OrdinalIgnoreCase)
-        {
-            "ngw.devices.sberbank.ru",
-            "gigachat.devices.sberbank.ru"
-        };
-        if (Uri.TryCreate(builder.Configuration["GigaChat:OAuthUrl"], UriKind.Absolute, out Uri? oauthUri))
-        {
-            gigaChatHosts.Add(oauthUri.Host);
-        }
-
-        if (Uri.TryCreate(builder.Configuration["GigaChat:ApiUrl"], UriKind.Absolute, out Uri? apiUri))
-        {
-            gigaChatHosts.Add(apiUri.Host);
-        }
-
-        if (ignoreGigaChatSslErrors)
-        {
-            handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
-            return handler;
-        }
-
-        handler.ServerCertificateCustomValidationCallback = (request, certificate, _, sslPolicyErrors) =>
-        {
-            if (sslPolicyErrors == SslPolicyErrors.None)
-            {
-                return true;
-            }
-
-            if (request?.RequestUri is null || certificate is null)
-            {
-                return false;
-            }
-
-            if (!gigaChatHosts.Contains(request.RequestUri.Host))
-            {
-                return false;
-            }
-
-            // Some Linux trust stores may not include the current root chain for GigaChat yet.
-            // Accept only chain errors for known hosts and still require cert validity period.
-            if ((sslPolicyErrors & ~SslPolicyErrors.RemoteCertificateChainErrors) != 0)
-            {
-                return false;
-            }
-
-            DateTime utcNow = DateTime.UtcNow;
-            return certificate.NotBefore.ToUniversalTime() <= utcNow &&
-                   certificate.NotAfter.ToUniversalTime() >= utcNow;
-        };
-
-        return handler;
-    });
+builder.Services.AddHttpClient("Fal", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(90);
+});
 
 string? developmentDbFallbackKey = builder.Environment.IsDevelopment()
     ? "dev-only-sqlcipher-key-change-before-production-0123456789abcdef"
@@ -513,19 +454,19 @@ static void ValidateProductionSecretPolicy(
 
     if (!requireExternalProvider)
     {
-        SecretValue? optionalGigaChatSecret = secretProvider.GetOptionalSecret("GIGACHAT_API_KEY");
-        if (optionalGigaChatSecret is null)
+        SecretValue? optionalFalSecret = secretProvider.GetOptionalSecret("FAL_API_KEY");
+        if (optionalFalSecret is null)
         {
             logger.LogWarning(
                 "SecurityEvent={Event} Detail={Detail}",
                 "OptionalSecretMissing",
-                "GIGACHAT_API_KEY is not configured. AI recipe generation will be unavailable.");
+                "FAL_API_KEY is not configured. AI generation will be unavailable.");
         }
 
         return;
     }
 
-    SecretValue gigaChatSecret = secretProvider.GetRequiredSecret("GIGACHAT_API_KEY");
+    SecretValue falSecret = secretProvider.GetRequiredSecret("FAL_API_KEY");
 
     if (activeJwtKey.Source != SecretSource.File)
     {
@@ -534,11 +475,11 @@ static void ValidateProductionSecretPolicy(
             "Use APPFOOD_JWT_KEYRING_JSON_FILE (or APPFOOD_SECRETS_DIR).");
     }
 
-    if (gigaChatSecret.Source != SecretSource.File)
+    if (falSecret.Source != SecretSource.File)
     {
         throw new InvalidOperationException(
-            "Production requires centralized secret management for GIGACHAT_API_KEY. " +
-            "Use GIGACHAT_API_KEY_FILE (or APPFOOD_SECRETS_DIR).");
+            "Production requires centralized secret management for FAL_API_KEY. " +
+            "Use FAL_API_KEY_FILE (or APPFOOD_SECRETS_DIR).");
     }
 
     if (dbSecret.Source != SecretSource.File)
@@ -549,10 +490,10 @@ static void ValidateProductionSecretPolicy(
     }
 
     logger.LogInformation(
-        "SecurityEvent={Event} JwtSource={JwtSource} GigaChatSource={GigaChatSource} DbSource={DbSource}",
+        "SecurityEvent={Event} JwtSource={JwtSource} FalSource={FalSource} DbSource={DbSource}",
         "ExternalSecretProviderValidated",
         activeJwtKey.Source,
-        gigaChatSecret.Source,
+        falSecret.Source,
         dbSecret.Source);
 }
 

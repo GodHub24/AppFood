@@ -28,7 +28,11 @@ services:
       APPFOOD_DB_ENCRYPTION_KEY_FILE: /run/secrets/appfood_db_encryption_key
       APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS_FILE: "${APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS_FILE:-}"
       APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS: "${APPFOOD_DB_ENCRYPTION_KEY_PREVIOUS:-}"
-      GIGACHAT_API_KEY_FILE: /run/secrets/gigachat_api_key
+      AI__Fal__RecipeModel: "${APPFOOD_FAL_RECIPE_MODEL:-fal-ai/any-llm}"
+      AI__Fal__RecipeLlmModelName: "${APPFOOD_FAL_RECIPE_LLM_MODEL_NAME:-openai/gpt-4o}"
+      AI__Fal__ImageModel: "${APPFOOD_FAL_IMAGE_MODEL:-fal-ai/nano-banana}"
+      AI__Fal__VisionModel: "${APPFOOD_FAL_VISION_MODEL:-fal-ai/qwen2.5-vl-32b-instruct}"
+      FAL_API_KEY_FILE: /run/secrets/fal_api_key
     volumes:
       - appfood-data:/var/lib/appfood
     secrets:
@@ -42,8 +46,8 @@ services:
         uid: "10001"
         gid: "0"
         mode: 0444
-      - source: gigachat_api_key
-        target: gigachat_api_key
+      - source: fal_api_key
+        target: fal_api_key
         uid: "10001"
         gid: "0"
         mode: 0444
@@ -56,5 +60,5 @@ secrets:
     file: ../secrets/appfood_jwt_keyring.json
   appfood_db_encryption_key:
     file: ../secrets/appfood_db_encryption_key.txt
-  gigachat_api_key:
-    file: ../secrets/gigachat_api_key.txt
+  fal_api_key:
+    file: ../secrets/fal_api_key.txt

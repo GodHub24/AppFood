@@ -1,10 +1,7 @@
-﻿using System.Net;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using ServerFood.DTOs;
 using ServerFood.Helpers;
@@ -15,7 +12,7 @@ namespace ServerFood.Services
     public interface IGigaChatRecipeService
     {
         Task<RecipeGenerationResponse> GenerateRecipeAsync(RecipeGenerationRequest request, CancellationToken cancellationToken);
-        FridgeAnalyzeResponse AnalyzeFridge(string? fileName, string? manualProducts);
+        Task<FridgeAnalyzeResponse> AnalyzeFridgeAsync(IFormFile? photo, string? manualProducts, CancellationToken cancellationToken);
     }
 
     public sealed class GigaChatRecipeService : IGigaChatRecipeService
@@ -25,18 +22,13 @@ namespace ServerFood.Services
             PropertyNameCaseInsensitive = true
         };
 
-        private readonly GigaChatOptions _options;
+        private readonly AiProvidersOptions _options;
         private readonly ILogger<GigaChatRecipeService> _logger;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ISecretProvider _secretProvider;
-        private readonly SemaphoreSlim _tokenLock = new(1, 1);
-
-        private string _accessToken = string.Empty;
-        private DateTimeOffset _accessTokenExpiresAt = DateTimeOffset.MinValue;
-        private string _apiKeyFingerprint = string.Empty;
 
         public GigaChatRecipeService(
-            IOptions<GigaChatOptions> options,
+            IOptions<AiProvidersOptions> options,
             ILogger<GigaChatRecipeService> logger,
             IHttpClientFactory httpClientFactory,
             ISecretProvider secretProvider)
@@ -53,15 +45,12 @@ namespace ServerFood.Services
         {
             RecipeGenerationRequest normalized = NormalizeRequest(request);
 
-            _ = ResolveApiKey();
-
             string prompt = BuildPrompt(normalized);
-            string token = await GetAccessTokenAsync(cancellationToken);
 
             GeneratedRecipeDto recipe;
             try
             {
-                recipe = await GenerateRecipeViaApiAsync(normalized, prompt, token, cancellationToken);
+                recipe = await GenerateRecipeViaApiAsync(normalized, prompt, cancellationToken);
             }
             catch (TimeoutException)
             {
@@ -85,31 +74,53 @@ namespace ServerFood.Services
             };
         }
 
-        public FridgeAnalyzeResponse AnalyzeFridge(string? fileName, string? manualProducts)
+        public async Task<FridgeAnalyzeResponse> AnalyzeFridgeAsync(
+            IFormFile? photo,
+            string? manualProducts,
+            CancellationToken cancellationToken)
         {
             HashSet<string> products = new(StringComparer.OrdinalIgnoreCase);
 
-            if (!string.IsNullOrWhiteSpace(fileName))
+            foreach (string item in SplitNaturalList(manualProducts))
             {
-                string sanitized = Path.GetFileNameWithoutExtension(fileName);
-                foreach (string token in Regex.Split(sanitized, @"[\s_\-\.,;]+", RegexOptions.Compiled))
+                string value = InputSanitizer.Clean(item, 40);
+                if (!string.IsNullOrWhiteSpace(value))
                 {
-                    string value = InputSanitizer.Clean(token, 40);
-                    if (value.Length >= 2)
-                    {
-                        products.Add(value);
-                    }
+                    products.Add(value);
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(manualProducts))
+            if (photo is not null)
             {
-                foreach (string item in manualProducts.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                try
                 {
-                    string value = InputSanitizer.Clean(item, 40);
-                    if (!string.IsNullOrWhiteSpace(value))
+                    using MemoryStream buffer = new();
+                    await photo.CopyToAsync(buffer, cancellationToken);
+                    IReadOnlyCollection<string> detected = await AnalyzeFridgePhotoViaApiAsync(
+                        buffer.ToArray(),
+                        photo.ContentType,
+                        cancellationToken);
+
+                    foreach (string product in detected)
                     {
-                        products.Add(value);
+                        products.Add(product);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to analyze fridge photo via vision model.");
+                }
+
+                if (products.Count == 0)
+                {
+                    string sanitized = Path.GetFileNameWithoutExtension(photo.FileName);
+                    foreach (string token in Regex.Split(sanitized, @"[\s_\-\.,;]+", RegexOptions.Compiled))
+                    {
+                        string value = InputSanitizer.Clean(token, 40);
+                        if (value.Length >= 2)
+                        {
+                            products.Add(value);
+                        }
                     }
                 }
             }
@@ -118,98 +129,29 @@ namespace ServerFood.Services
             return new FridgeAnalyzeResponse
             {
                 Message = result.Count == 0
-                    ? "No products were recognized. Add products manually."
-                    : "Products list has been updated. You can adjust it manually.",
+                    ? "Не удалось определить продукты. Добавьте их вручную."
+                    : "Список продуктов обновлён.",
                 Products = result
             };
         }
 
-        private async Task<string> GetAccessTokenAsync(CancellationToken cancellationToken)
+        private string ResolveFalApiKey()
         {
-            if (!string.IsNullOrWhiteSpace(_accessToken) &&
-                _accessTokenExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1))
+            SecretValue? secret = _secretProvider.GetOptionalSecret("FAL_API_KEY", _options.Fal.ApiKey);
+            if (secret is null || string.IsNullOrWhiteSpace(secret.Value))
             {
-                return _accessToken;
+                throw new InvalidOperationException(
+                    "AI service is not configured. Set FAL_API_KEY or FAL_API_KEY_FILE.");
             }
 
-            await _tokenLock.WaitAsync(cancellationToken);
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(_accessToken) &&
-                    _accessTokenExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1))
-                {
-                    return _accessToken;
-                }
-
-                using HttpClient client = _httpClientFactory.CreateClient("GigaChat");
-                string apiKey = ResolveApiKey();
-
-                const int maxAttempts = 3;
-                for (int attempt = 1; attempt <= maxAttempts; attempt++)
-                {
-                    using HttpRequestMessage request = new(HttpMethod.Post, _options.OAuthUrl);
-                    request.Headers.TryAddWithoutValidation("Authorization", $"Basic {apiKey}");
-                    request.Headers.TryAddWithoutValidation("RqUID", Guid.NewGuid().ToString());
-                    request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
-                    {
-                        ["scope"] = string.IsNullOrWhiteSpace(_options.Scope) ? "GIGACHAT_API_PERS" : _options.Scope
-                    });
-                    request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
-
-                    using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                    timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
-
-                    using HttpResponseMessage response = await client.SendAsync(request, timeoutCts.Token);
-                    string raw = await response.Content.ReadAsStringAsync(timeoutCts.Token);
-
-                    if (response.IsSuccessStatusCode)
-                    {
-                        OAuthTokenResponse? tokenResponse = JsonSerializer.Deserialize<OAuthTokenResponse>(raw, JsonOptions);
-                        if (tokenResponse is null || string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
-                        {
-                            throw new InvalidOperationException("AI OAuth response does not contain access token.");
-                        }
-
-                        _accessToken = tokenResponse.AccessToken.Trim();
-                        _accessTokenExpiresAt = ResolveTokenExpiration(tokenResponse.ExpiresAt);
-                        return _accessToken;
-                    }
-
-                    bool canRetry = attempt < maxAttempts && IsTransient(response.StatusCode);
-                    _logger.LogWarning(
-                        "AI OAuth failed. Attempt={Attempt}; Status={Status}; Body={Body}",
-                        attempt,
-                        response.StatusCode,
-                        Truncate(raw, 300));
-
-                    if (!canRetry)
-                    {
-                        throw new InvalidOperationException("Failed to obtain AI service token.");
-                    }
-
-                    await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), cancellationToken);
-                }
-            }
-            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-            {
-                throw new TimeoutException("AI OAuth request timed out.", ex);
-            }
-            finally
-            {
-                _tokenLock.Release();
-            }
-
-            throw new InvalidOperationException("Failed to obtain AI service token.");
+            return secret.Value.Trim();
         }
 
         private async Task<GeneratedRecipeDto> GenerateRecipeViaApiAsync(
             RecipeGenerationRequest request,
             string prompt,
-            string accessToken,
             CancellationToken cancellationToken)
         {
-            using HttpClient client = _httpClientFactory.CreateClient("GigaChat");
-
             string formatInstructions =
                 "Return JSON only, without markdown or comments. " +
                 "Required fields: title, imageUrl, ingredients, steps. " +
@@ -217,54 +159,56 @@ namespace ServerFood.Services
                 "Also include vitamins, macroElements and microElements. " +
                 "Steps must be concrete and unique for this dish, not generic placeholders.";
 
-            ChatCompletionsRequest payload = new()
-            {
-                Model = string.IsNullOrWhiteSpace(_options.Model) ? "GigaChat-Pro" : _options.Model,
-                Temperature = 0.3m,
-                MaxTokens = 1800,
-                Messages = new List<ChatMessage>
-                {
-                    new()
-                    {
-                        Role = "system",
-                        Content = "You are a chef and nutrition assistant. Return valid JSON only."
-                    },
-                    new()
-                    {
-                        Role = "user",
-                        Content = $"{prompt}\n\n{formatInstructions}"
-                    }
-                }
-            };
-
             const int maxAttempts = 4;
+            Exception? lastError = null;
 
             for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
-                string attemptPrompt = BuildAttemptPrompt(prompt, attempt);
-                payload.Messages[1].Content = $"{attemptPrompt}\n\n{formatInstructions}";
-                string payloadJson = JsonSerializer.Serialize(payload, JsonOptions);
-
-                using HttpRequestMessage apiRequest = new(HttpMethod.Post, _options.ApiUrl);
-                apiRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-                apiRequest.Content = new StringContent(payloadJson, Encoding.UTF8, "application/json");
-
-                using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeoutCts.CancelAfter(TimeSpan.FromSeconds(25));
-
-                using HttpResponseMessage response = await client.SendAsync(apiRequest, timeoutCts.Token);
-                string raw = await response.Content.ReadAsStringAsync(timeoutCts.Token);
-
-                if (response.IsSuccessStatusCode)
+                try
                 {
-                    ChatCompletionsResponse? completion = JsonSerializer.Deserialize<ChatCompletionsResponse>(raw, JsonOptions);
-                    string content = completion?.Choices?.FirstOrDefault()?.Message?.Content?.Trim() ?? string.Empty;
+                    string attemptPrompt = BuildAttemptPrompt(prompt, attempt);
+                    string raw = await InvokeFalModelAsync(
+                        _options.Fal.RecipeModel,
+                        new
+                        {
+                            model = _options.Fal.RecipeLlmModelName,
+                            prompt = $"{attemptPrompt}\n\n{formatInstructions}",
+                            max_tokens = Math.Clamp(_options.Fal.RecipeMaxTokens, 256, 8192),
+                            temperature = 0.3m,
+                            response_format = "json",
+                            messages = new[]
+                            {
+                                new
+                                {
+                                    role = "system",
+                                    content = "You are a chef and nutrition assistant. Return valid JSON only."
+                                },
+                                new
+                                {
+                                    role = "user",
+                                    content = $"{attemptPrompt}\n\n{formatInstructions}"
+                                }
+                            }
+                        },
+                        cancellationToken);
+
+                    string content = ParseCompletionContent(raw);
                     if (string.IsNullOrWhiteSpace(content))
                     {
-                        throw new InvalidOperationException("AI service returned an empty response.");
+                        content = raw;
                     }
 
                     GeneratedRecipeDto parsed = ParseGeneratedRecipe(content, request);
+                    string generatedImageUrl = await TryGenerateImageUrlAsync(
+                        parsed.Title,
+                        parsed.Ingredients,
+                        request.IncludeProducts,
+                        cancellationToken);
+                    if (!string.IsNullOrWhiteSpace(generatedImageUrl))
+                    {
+                        parsed.ImageUrl = generatedImageUrl;
+                    }
+
                     if (IsRecipeDetailedEnough(parsed, out string reason))
                     {
                         return parsed;
@@ -277,32 +221,372 @@ namespace ServerFood.Services
                         parsed.Steps.Count,
                         parsed.Ingredients.Count,
                         Truncate(parsed.Title, 120));
-
-                    if (attempt == maxAttempts)
-                    {
-                        throw new InvalidOperationException("AI вернул неполный рецепт. Повторите генерацию.");
-                    }
-
-                    await Task.Delay(TimeSpan.FromMilliseconds(350 * attempt), cancellationToken);
-                    continue;
                 }
-
-                bool canRetry = attempt < maxAttempts && IsTransient(response.StatusCode);
-                _logger.LogWarning(
-                    "AI completion failed. Attempt={Attempt}; Status={Status}; Body={Body}",
-                    attempt,
-                    response.StatusCode,
-                    Truncate(raw, 300));
-
-                if (!canRetry)
+                catch (Exception ex)
                 {
-                    throw new InvalidOperationException("AI service returned an error during recipe generation.");
+                    lastError = ex;
+                    _logger.LogWarning(ex, "fal recipe generation attempt failed. Attempt={Attempt}", attempt);
                 }
 
-                await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt), cancellationToken);
+                if (attempt < maxAttempts)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(350 * attempt), cancellationToken);
+                }
+            }
+
+            if (lastError is TimeoutException)
+            {
+                throw lastError;
             }
 
             throw new InvalidOperationException("AI service is temporarily unavailable.");
+        }
+
+        private async Task<string> TryGenerateImageUrlAsync(
+            string recipeTitle,
+            IEnumerable<string> ingredients,
+            string includeProducts,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                string prompt = $"Food photo of '{recipeTitle}', realistic dish, ingredients: {string.Join(", ", ingredients.Take(8))}, no text, no watermark.";
+                string raw = await InvokeFalModelAsync(
+                    _options.Fal.ImageModel,
+                    new
+                    {
+                        prompt,
+                        num_images = 1,
+                        image_size = "landscape_4_3"
+                    },
+                    cancellationToken);
+
+                string imageUrl = TryExtractImageUrl(raw);
+                if (InputSanitizer.TryGetSafeHttpUri(imageUrl, out Uri? uri) &&
+                    uri is not null &&
+                    uri.Scheme == Uri.UriSchemeHttps)
+                {
+                    return uri.ToString();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "fal.ai image generation failed, fallback image URL will be used.");
+            }
+
+            return RecipeImageUrlBuilder.BuildUrl(recipeTitle, ingredients, includeProducts);
+        }
+
+        private async Task<IReadOnlyCollection<string>> AnalyzeFridgePhotoViaApiAsync(
+            byte[] photoBytes,
+            string? contentType,
+            CancellationToken cancellationToken)
+        {
+            if (photoBytes.Length == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            string mediaType = string.IsNullOrWhiteSpace(contentType) ? "image/jpeg" : contentType.Trim().ToLowerInvariant();
+            if (mediaType == "image/jpg")
+            {
+                mediaType = "image/jpeg";
+            }
+
+            string dataUrl = $"data:{mediaType};base64,{Convert.ToBase64String(photoBytes)}";
+            string raw = await InvokeFalModelAsync(
+                _options.Fal.VisionModel,
+                new
+                {
+                    prompt = "Identify food products in this fridge photo. Return strict JSON only: {\"products\":[\"item1\",\"item2\"]}.",
+                    image_url = dataUrl,
+                    image_urls = new[] { dataUrl },
+                    images = new[] { dataUrl },
+                    max_tokens = 400
+                },
+                cancellationToken);
+
+            string completionText = ParseCompletionContent(raw);
+            if (string.IsNullOrWhiteSpace(completionText))
+            {
+                completionText = raw;
+            }
+
+            List<string> products = ParseProductsFromText(completionText);
+            return InputSanitizer.CleanList(products, maxItems: 60, maxItemLength: 40);
+        }
+
+        private async Task<string> InvokeFalModelAsync(string modelId, object payload, CancellationToken cancellationToken)
+        {
+            string apiKey = ResolveFalApiKey();
+            using HttpClient client = _httpClientFactory.CreateClient("Fal");
+            string baseUrl = (_options.Fal.QueueApiUrl ?? "https://queue.fal.run").TrimEnd('/');
+
+            using HttpRequestMessage request = new(HttpMethod.Post, $"{baseUrl}/{modelId.TrimStart('/')}");
+            request.Headers.TryAddWithoutValidation("Authorization", $"Key {apiKey}");
+            request.Content = new StringContent(JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json");
+
+            using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(_options.Fal.RequestTimeoutSeconds, 5, 180)));
+
+            using HttpResponseMessage response = await client.SendAsync(request, timeoutCts.Token);
+            string createRaw = await response.Content.ReadAsStringAsync(timeoutCts.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException($"fal.ai request failed: {response.StatusCode} {Truncate(createRaw, 300)}");
+            }
+
+            if (!TryExtractRequestId(createRaw, out string requestId))
+            {
+                return createRaw;
+            }
+
+            int delayMs = Math.Clamp(_options.Fal.PollDelayMs, 200, 5000);
+            string statusUrl = $"{baseUrl}/{modelId.TrimStart('/')}/requests/{requestId}/status";
+            string resultUrl = $"{baseUrl}/{modelId.TrimStart('/')}/requests/{requestId}";
+
+            while (!timeoutCts.IsCancellationRequested)
+            {
+                string statusRaw = await SendFalGetAsync(client, statusUrl, apiKey, timeoutCts.Token);
+                string status = ParseFalStatus(statusRaw);
+
+                if (string.Equals(status, "completed", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(status, "succeeded", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(status, "done", StringComparison.OrdinalIgnoreCase))
+                {
+                    return await SendFalGetAsync(client, resultUrl, apiKey, timeoutCts.Token);
+                }
+
+                if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(status, "error", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(status, "canceled", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"fal.ai request failed with status '{status}'.");
+                }
+
+                // Some models return final payload directly from /status.
+                if (HasOutputPayload(statusRaw))
+                {
+                    return statusRaw;
+                }
+
+                await Task.Delay(delayMs, timeoutCts.Token);
+            }
+
+            throw new TimeoutException("fal.ai request timed out.");
+        }
+
+        private static async Task<string> SendFalGetAsync(
+            HttpClient client,
+            string url,
+            string apiKey,
+            CancellationToken cancellationToken)
+        {
+            using HttpRequestMessage request = new(HttpMethod.Get, url);
+            request.Headers.TryAddWithoutValidation("Authorization", $"Key {apiKey}");
+            using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+            return await response.Content.ReadAsStringAsync(cancellationToken);
+        }
+
+        private static string ParseCompletionContent(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(raw);
+                JsonElement root = doc.RootElement;
+
+                if (TryGetProperty(root, out JsonElement choices, "choices") && choices.ValueKind == JsonValueKind.Array)
+                {
+                    JsonElement firstChoice = choices.EnumerateArray().FirstOrDefault();
+                    if (TryGetProperty(firstChoice, out JsonElement message, "message") &&
+                        TryGetProperty(message, out JsonElement content, "content"))
+                    {
+                        return ParseContentElement(content);
+                    }
+                }
+
+                if (TryGetProperty(root, out JsonElement output, "output", "result", "data"))
+                {
+                    return ParseContentElement(output);
+                }
+
+                return string.Empty;
+            }
+            catch
+            {
+                return raw;
+            }
+        }
+
+        private static string ParseContentElement(JsonElement content)
+        {
+            if (content.ValueKind == JsonValueKind.String)
+            {
+                return content.GetString() ?? string.Empty;
+            }
+
+            if (content.ValueKind == JsonValueKind.Array)
+            {
+                StringBuilder sb = new();
+                foreach (JsonElement item in content.EnumerateArray())
+                {
+                    string text = ParseContentElement(item);
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        sb.Append(text);
+                    }
+                }
+
+                return sb.ToString();
+            }
+
+            if (content.ValueKind == JsonValueKind.Object &&
+                TryGetProperty(content, out JsonElement textNode, "text", "content", "answer"))
+            {
+                return ParseContentElement(textNode);
+            }
+
+            return string.Empty;
+        }
+
+        private static List<string> ParseProductsFromText(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return new List<string>();
+            }
+
+            try
+            {
+                string json = ExtractJson(raw);
+                using JsonDocument doc = JsonDocument.Parse(json);
+                List<string> list = GetStringList(doc.RootElement, "products", "ingredients", "items", "list");
+                if (list.Count > 0)
+                {
+                    return list;
+                }
+            }
+            catch
+            {
+            }
+
+            return SplitNaturalList(raw);
+        }
+
+        private static bool TryExtractRequestId(string raw, out string requestId)
+        {
+            requestId = string.Empty;
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(raw);
+                requestId = GetString(doc.RootElement, string.Empty, "request_id", "requestId", "id");
+                return !string.IsNullOrWhiteSpace(requestId);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string ParseFalStatus(string raw)
+        {
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(raw);
+                return GetString(doc.RootElement, string.Empty, "status", "state");
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
+        private static bool HasOutputPayload(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return false;
+            }
+
+            return raw.Contains("\"output\"", StringComparison.OrdinalIgnoreCase) ||
+                   raw.Contains("\"images\"", StringComparison.OrdinalIgnoreCase) ||
+                   raw.Contains("\"choices\"", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string TryExtractImageUrl(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(raw);
+                return FindImageUrl(doc.RootElement);
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
+        private static string FindImageUrl(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.String)
+            {
+                return element.GetString() ?? string.Empty;
+            }
+
+            if (element.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in element.EnumerateArray())
+                {
+                    string found = FindImageUrl(item);
+                    if (!string.IsNullOrWhiteSpace(found))
+                    {
+                        return found;
+                    }
+                }
+
+                return string.Empty;
+            }
+
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                return string.Empty;
+            }
+
+            foreach (string key in new[] { "image_url", "imageUrl", "url", "src", "href", "image" })
+            {
+                if (TryGetProperty(element, out JsonElement direct, key))
+                {
+                    string value = FindImageUrl(direct);
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        return value;
+                    }
+                }
+            }
+
+            foreach (string key in new[] { "images", "output", "result", "data", "response" })
+            {
+                if (TryGetProperty(element, out JsonElement nested, key))
+                {
+                    string value = FindImageUrl(nested);
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        return value;
+                    }
+                }
+            }
+
+            return string.Empty;
         }
 
         private static RecipeGenerationRequest NormalizeRequest(RecipeGenerationRequest request)
@@ -1152,34 +1436,6 @@ namespace ServerFood.Services
             return sb.ToString();
         }
 
-        private static DateTimeOffset ResolveTokenExpiration(long expiresAt)
-        {
-            if (expiresAt <= 0)
-            {
-                return DateTimeOffset.UtcNow.AddMinutes(25);
-            }
-
-            try
-            {
-                if (expiresAt > 10_000_000_000)
-                {
-                    return DateTimeOffset.FromUnixTimeMilliseconds(expiresAt);
-                }
-
-                return DateTimeOffset.FromUnixTimeSeconds(expiresAt);
-            }
-            catch
-            {
-                return DateTimeOffset.UtcNow.AddMinutes(25);
-            }
-        }
-
-        private static bool IsTransient(HttpStatusCode statusCode)
-        {
-            int code = (int)statusCode;
-            return code == 408 || code == 425 || code == 429 || code >= 500;
-        }
-
         private static string Truncate(string? value, int maxLength)
         {
             if (string.IsNullOrWhiteSpace(value))
@@ -1189,73 +1445,6 @@ namespace ServerFood.Services
 
             string trimmed = value.Trim();
             return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
-        }
-
-        private string ResolveApiKey()
-        {
-            SecretValue? secret = _secretProvider.GetOptionalSecret("GIGACHAT_API_KEY", _options.ApiKey);
-            if (secret is null || string.IsNullOrWhiteSpace(secret.Value))
-            {
-                throw new InvalidOperationException(
-                    "AI service is not configured. Set GIGACHAT_API_KEY or GIGACHAT_API_KEY_FILE.");
-            }
-
-            string normalized = secret.Value.Trim();
-            string fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized))).ToLowerInvariant();
-            if (!string.Equals(_apiKeyFingerprint, fingerprint, StringComparison.Ordinal))
-            {
-                _apiKeyFingerprint = fingerprint;
-                _accessToken = string.Empty;
-                _accessTokenExpiresAt = DateTimeOffset.MinValue;
-                _logger.LogInformation("SecurityEvent={Event} Source={Source}", "GigaChatApiKeyReloaded", secret.Source);
-            }
-
-            return normalized;
-        }
-
-        private sealed class OAuthTokenResponse
-        {
-            [JsonPropertyName("access_token")]
-            public string AccessToken { get; set; } = string.Empty;
-
-            [JsonPropertyName("expires_at")]
-            public long ExpiresAt { get; set; }
-        }
-
-        private sealed class ChatCompletionsRequest
-        {
-            [JsonPropertyName("model")]
-            public string Model { get; set; } = string.Empty;
-
-            [JsonPropertyName("temperature")]
-            public decimal Temperature { get; set; }
-
-            [JsonPropertyName("max_tokens")]
-            public int MaxTokens { get; set; }
-
-            [JsonPropertyName("messages")]
-            public List<ChatMessage> Messages { get; set; } = new();
-        }
-
-        private sealed class ChatMessage
-        {
-            [JsonPropertyName("role")]
-            public string Role { get; set; } = string.Empty;
-
-            [JsonPropertyName("content")]
-            public string Content { get; set; } = string.Empty;
-        }
-
-        private sealed class ChatCompletionsResponse
-        {
-            [JsonPropertyName("choices")]
-            public List<ChatChoice> Choices { get; set; } = new();
-        }
-
-        private sealed class ChatChoice
-        {
-            [JsonPropertyName("message")]
-            public ChatMessage? Message { get; set; }
         }
     }
 }
