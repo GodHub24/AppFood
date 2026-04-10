@@ -1,0 +1,21 @@
+# Git and local metadata
+.git
+.gitignore
+.github
+.vscode
+.idea
+
+# Build outputs
+**/bin
+**/obj
+
+# Local caches/artifacts
+.dotnet_home
+artifacts
+*.log
+
+# Large or irrelevant app outputs for server image
+AppFood/bin
+AppFood/obj
+ServerFood.Tests/bin
+ServerFood.Tests/obj
