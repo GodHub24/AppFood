@@ -61,6 +61,14 @@ namespace ServerFood.Controllers
             catch (InvalidOperationException ex)
             {
                 _logger.LogWarning("SecurityEvent={Event} Details={Details}", "InvalidGenerationRequest", ex.Message);
+                if (IsTransientAiMessage(ex.Message))
+                {
+                    return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                    {
+                        message = ex.Message
+                    });
+                }
+
                 return BadRequest(new { message = ex.Message });
             }
             catch (TimeoutException ex)
@@ -85,7 +93,7 @@ namespace ServerFood.Controllers
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(MaxPhotoSizeBytes)]
         [RequestFormLimits(MultipartBodyLengthLimit = MaxPhotoSizeBytes, ValueLengthLimit = 4096)]
-        public IActionResult AnalyzeFridgePhoto(IFormFile? photo, [FromForm] string? manualProducts)
+        public async Task<IActionResult> AnalyzeFridgePhoto(IFormFile? photo, [FromForm] string? manualProducts, CancellationToken cancellationToken)
         {
             if (!string.IsNullOrWhiteSpace(manualProducts) && manualProducts.Length > 4000)
             {
@@ -105,9 +113,22 @@ namespace ServerFood.Controllers
                 }
             }
 
-            string? fileName = photo?.FileName;
-            FridgeAnalyzeResponse response = _generationService.AnalyzeFridge(fileName, manualProducts);
+            FridgeAnalyzeResponse response = await _generationService.AnalyzeFridgeAsync(photo, manualProducts, cancellationToken);
             return Ok(response);
+        }
+
+        private static bool IsTransientAiMessage(string? message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                return false;
+            }
+
+            return message.Contains("temporarily unavailable", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("timed out", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("AI service", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("AI-сервис", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("временно недоступ", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

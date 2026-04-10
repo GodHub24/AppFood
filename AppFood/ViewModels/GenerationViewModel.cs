@@ -216,17 +216,17 @@ namespace AppFood.ViewModels
                 imageResult = ApiResult<string>.Ok(ApiService.BuildFallbackRecipeImageUrl(imageContext));
             }
 
-            string imageByTitle = imageResult.Success && !string.IsNullOrWhiteSpace(imageResult.Data)
-                ? _apiService.NormalizeImageUrl(imageResult.Data)
-                : string.Empty;
-
             GeneratedRecipe generated = result.Data.Recipe;
             generated.Title = RecipeCardMapper.Sanitize(generated.Title);
             generated.AuthorName = RecipeCardMapper.Sanitize(generated.AuthorName);
             generated.Description = RecipeCardMapper.Sanitize(generated.Description);
-            generated.ImageUrl = !string.IsNullOrWhiteSpace(imageByTitle)
-                ? imageByTitle
-                : _apiService.NormalizeImageUrl(generated.ImageUrl);
+            string imageByRecipe = _apiService.NormalizeImageUrl(generated.ImageUrl);
+            string imageByTitle = imageResult.Success && !string.IsNullOrWhiteSpace(imageResult.Data)
+                ? _apiService.NormalizeImageUrl(imageResult.Data)
+                : string.Empty;
+            generated.ImageUrl = !string.IsNullOrWhiteSpace(imageByRecipe)
+                ? imageByRecipe
+                : imageByTitle;
             if (string.IsNullOrWhiteSpace(generated.ImageUrl))
             {
                 generated.ImageUrl = ApiService.BuildFallbackRecipeImageUrl(generated.Title);
@@ -598,6 +598,9 @@ namespace AppFood.ViewModels
                    message.Contains("Сервер недоступен", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("Сервер временно недоступен", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("Генерация заняла больше времени", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("AI service is temporarily unavailable", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("AI service returned an error during recipe generation", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("AI-сервис временно недоступен", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("502", StringComparison.OrdinalIgnoreCase);
         }
 
