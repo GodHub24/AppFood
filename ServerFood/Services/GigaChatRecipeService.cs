@@ -159,14 +159,19 @@ namespace ServerFood.Services
                 "Also include vitamins, macroElements and microElements. " +
                 "Steps must be concrete and unique for this dish, not generic placeholders.";
 
-            const int maxAttempts = 4;
+            const int maxAttempts = 3;
             Exception? lastError = null;
+            GeneratedRecipeDto? bestRecipe = null;
+            int bestRecipeScore = int.MinValue;
 
             for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 try
                 {
                     string attemptPrompt = BuildAttemptPrompt(prompt, attempt);
+                    using CancellationTokenSource attemptTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    attemptTimeoutCts.CancelAfter(TimeSpan.FromSeconds(30));
+
                     string raw = await InvokeFalModelAsync(
                         _options.Fal.RecipeModel,
                         new
@@ -190,7 +195,7 @@ namespace ServerFood.Services
                                 }
                             }
                         },
-                        cancellationToken);
+                        attemptTimeoutCts.Token);
 
                     string content = ParseCompletionContent(raw);
                     if (string.IsNullOrWhiteSpace(content))
@@ -199,18 +204,25 @@ namespace ServerFood.Services
                     }
 
                     GeneratedRecipeDto parsed = ParseGeneratedRecipe(content, request);
-                    string generatedImageUrl = await TryGenerateImageUrlAsync(
-                        parsed.Title,
-                        parsed.Ingredients,
-                        request.IncludeProducts,
-                        cancellationToken);
-                    if (!string.IsNullOrWhiteSpace(generatedImageUrl))
+                    int score = (parsed.Steps?.Count ?? 0) * 100 + (parsed.Ingredients?.Count ?? 0);
+                    if (score > bestRecipeScore)
                     {
-                        parsed.ImageUrl = generatedImageUrl;
+                        bestRecipe = parsed;
+                        bestRecipeScore = score;
                     }
 
                     if (IsRecipeDetailedEnough(parsed, out string reason))
                     {
+                        string generatedImageUrl = await TryGenerateImageUrlAsync(
+                            parsed.Title,
+                            parsed.Ingredients,
+                            request.IncludeProducts,
+                            cancellationToken);
+                        if (!string.IsNullOrWhiteSpace(generatedImageUrl))
+                        {
+                            parsed.ImageUrl = generatedImageUrl;
+                        }
+
                         return parsed;
                     }
 
@@ -239,6 +251,23 @@ namespace ServerFood.Services
                 throw lastError;
             }
 
+            if (bestRecipe is not null)
+            {
+                _logger.LogWarning("Using best-effort recipe fallback after AI retries were exhausted.");
+                bestRecipe.Steps = NormalizeSteps(bestRecipe.Steps);
+                if (bestRecipe.Steps.Count == 0)
+                {
+                    bestRecipe = BuildFallbackGeneratedRecipeFromText(prompt, request);
+                }
+
+                if (string.IsNullOrWhiteSpace(bestRecipe.ImageUrl))
+                {
+                    bestRecipe.ImageUrl = RecipeImageUrlBuilder.BuildUrl(bestRecipe.Title, bestRecipe.Ingredients, request.IncludeProducts);
+                }
+
+                return bestRecipe;
+            }
+
             throw new InvalidOperationException("AI service is temporarily unavailable.");
         }
 
@@ -252,7 +281,7 @@ namespace ServerFood.Services
             {
                 string prompt = $"Food photo of '{recipeTitle}', realistic dish, ingredients: {string.Join(", ", ingredients.Take(8))}, no text, no watermark.";
                 using CancellationTokenSource imageTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                imageTimeoutCts.CancelAfter(TimeSpan.FromSeconds(20));
+                imageTimeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
 
                 string raw = await InvokeFalModelAsync(
                     _options.Fal.ImageModel,
@@ -274,7 +303,7 @@ namespace ServerFood.Services
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                _logger.LogWarning("fal.ai image generation timed out after 20s, fallback image URL will be used.");
+                _logger.LogWarning("fal.ai image generation timed out after 8s, fallback image URL will be used.");
             }
             catch (Exception ex)
             {
@@ -343,25 +372,36 @@ namespace ServerFood.Services
                 throw new InvalidOperationException($"fal.ai request failed: {response.StatusCode} {Truncate(createRaw, 300)}");
             }
 
-            if (!TryExtractRequestId(createRaw, out string requestId))
+            int delayMs = Math.Clamp(_options.Fal.PollDelayMs, 200, 5000);
+            string resultUrl;
+            if (TryExtractPollUrl(createRaw, out string pollUrl))
+            {
+                resultUrl = pollUrl;
+            }
+            else if (TryExtractRequestId(createRaw, out string requestId))
+            {
+                resultUrl = $"{baseUrl}/{modelId.TrimStart('/')}/requests/{requestId}";
+            }
+            else
             {
                 return createRaw;
             }
 
-            int delayMs = Math.Clamp(_options.Fal.PollDelayMs, 200, 5000);
-            string statusUrl = $"{baseUrl}/{modelId.TrimStart('/')}/requests/{requestId}/status";
-            string resultUrl = $"{baseUrl}/{modelId.TrimStart('/')}/requests/{requestId}";
-
             while (!timeoutCts.IsCancellationRequested)
             {
-                string statusRaw = await SendFalGetAsync(client, statusUrl, apiKey, timeoutCts.Token);
+                string statusRaw = await SendFalGetAsync(client, resultUrl, apiKey, timeoutCts.Token);
                 string status = ParseFalStatus(statusRaw);
+
+                if (HasOutputPayload(statusRaw))
+                {
+                    return statusRaw;
+                }
 
                 if (string.Equals(status, "completed", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(status, "succeeded", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(status, "done", StringComparison.OrdinalIgnoreCase))
                 {
-                    return await SendFalGetAsync(client, resultUrl, apiKey, timeoutCts.Token);
+                    return statusRaw;
                 }
 
                 if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase) ||
@@ -369,12 +409,6 @@ namespace ServerFood.Services
                     string.Equals(status, "canceled", StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException($"fal.ai request failed with status '{status}'.");
-                }
-
-                // Some models return final payload directly from /status.
-                if (HasOutputPayload(statusRaw))
-                {
-                    return statusRaw;
                 }
 
                 await Task.Delay(delayMs, timeoutCts.Token);
@@ -392,7 +426,14 @@ namespace ServerFood.Services
             using HttpRequestMessage request = new(HttpMethod.Get, url);
             request.Headers.TryAddWithoutValidation("Authorization", $"Key {apiKey}");
             using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
-            return await response.Content.ReadAsStringAsync(cancellationToken);
+            string raw = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(
+                    $"fal.ai poll failed: {(int)response.StatusCode} {response.StatusCode}; body={Truncate(raw, 300)}");
+            }
+
+            return raw;
         }
 
         private static string ParseCompletionContent(string raw)
@@ -491,13 +532,90 @@ namespace ServerFood.Services
             try
             {
                 using JsonDocument doc = JsonDocument.Parse(raw);
-                requestId = GetString(doc.RootElement, string.Empty, "request_id", "requestId", "id");
+                string candidate = GetString(doc.RootElement, string.Empty, "request_id", "requestId", "id");
+                if (string.IsNullOrWhiteSpace(candidate))
+                {
+                    candidate = GetString(doc.RootElement, string.Empty, "response_url", "responseUrl", "status_url", "statusUrl");
+                }
+
+                requestId = NormalizeFalRequestId(candidate);
                 return !string.IsNullOrWhiteSpace(requestId);
             }
             catch
             {
                 return false;
             }
+        }
+
+        private static bool TryExtractPollUrl(string raw, out string pollUrl)
+        {
+            pollUrl = string.Empty;
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(raw);
+                string candidate = GetString(doc.RootElement, string.Empty, "response_url", "responseUrl", "status_url", "statusUrl");
+                if (string.IsNullOrWhiteSpace(candidate) ||
+                    !Uri.TryCreate(candidate.Trim(), UriKind.Absolute, out Uri? uri) ||
+                    uri is null)
+                {
+                    return false;
+                }
+
+                string path = uri.AbsolutePath;
+                if (path.EndsWith("/status", StringComparison.OrdinalIgnoreCase))
+                {
+                    path = path[..^"/status".Length];
+                }
+
+                UriBuilder builder = new(uri)
+                {
+                    Path = path,
+                    Query = string.Empty,
+                    Fragment = string.Empty
+                };
+
+                pollUrl = builder.Uri.ToString().TrimEnd('/');
+                return !string.IsNullOrWhiteSpace(pollUrl);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string NormalizeFalRequestId(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            string requestId = value.Trim().Trim('"');
+            int requestsIndex = requestId.IndexOf("/requests/", StringComparison.OrdinalIgnoreCase);
+            if (requestsIndex >= 0)
+            {
+                requestId = requestId[(requestsIndex + "/requests/".Length)..];
+            }
+
+            requestId = requestId.Trim('/');
+            if (requestId.EndsWith("/status", StringComparison.OrdinalIgnoreCase))
+            {
+                requestId = requestId[..^"/status".Length];
+            }
+
+            int slashIndex = requestId.IndexOf('/');
+            if (slashIndex >= 0)
+            {
+                requestId = requestId[..slashIndex];
+            }
+
+            int queryIndex = requestId.IndexOfAny(new[] { '?', '#' });
+            if (queryIndex >= 0)
+            {
+                requestId = requestId[..queryIndex];
+            }
+
+            return requestId.Trim();
         }
 
         private static string ParseFalStatus(string raw)

@@ -34,7 +34,7 @@ namespace ServerFood.Controllers
 
         [HttpGet("recipe/image")]
         [AllowAnonymous]
-        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { "dishName", "ingredients", "query" })]
+        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
         public IActionResult GetRecipeImage([FromQuery] string? dishName, [FromQuery] string? ingredients, [FromQuery] string? query)
         {
             string imageUrl = RecipeImageUrlBuilder.BuildUrl(dishName, ingredients, query);
