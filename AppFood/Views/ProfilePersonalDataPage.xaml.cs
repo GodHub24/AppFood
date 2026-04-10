@@ -19,8 +19,15 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            LoadProfile();
-            await MotionSystem.RevealAsync(this, MotionSystem.Quick);
+            try
+            {
+                LoadProfile();
+                await MotionSystem.RevealAsync(this, MotionSystem.Quick);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ProfilePersonalDataPage OnAppearing failed: {ex}");
+            }
         }
 
         private void ConfigurePickers()

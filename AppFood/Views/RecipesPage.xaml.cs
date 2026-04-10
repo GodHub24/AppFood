@@ -103,7 +103,14 @@ namespace AppFood.Views
                 System.Diagnostics.Debug.WriteLine($"RecipesPage animation failed: {ex}");
             }
 
-            UpdateResponsiveLayout();
+            try
+            {
+                UpdateResponsiveLayout();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"RecipesPage responsive layout failed: {ex}");
+            }
         }
 
         private void InitializeWorkoutPicker()
@@ -707,7 +714,14 @@ namespace AppFood.Views
         protected override void OnSizeAllocated(double width, double height)
         {
             base.OnSizeAllocated(width, height);
-            UpdateResponsiveLayout();
+            try
+            {
+                UpdateResponsiveLayout();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"RecipesPage OnSizeAllocated failed: {ex}");
+            }
         }
 
         private void UpdateResponsiveLayout(int? itemCount = null)

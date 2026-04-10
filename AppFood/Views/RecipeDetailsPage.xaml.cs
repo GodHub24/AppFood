@@ -29,8 +29,15 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            await SyncFavoriteStateAsync();
-            await MotionSystem.RevealAsync(this, MotionSystem.Quick);
+            try
+            {
+                await SyncFavoriteStateAsync();
+                await MotionSystem.RevealAsync(this, MotionSystem.Quick);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"RecipeDetailsPage OnAppearing failed: {ex}");
+            }
         }
 
         private void BindRecipe()

@@ -25,9 +25,16 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            await RefreshAsync();
-            await MotionSystem.RevealAsync(this, MotionSystem.Quick);
-            UpdateResponsiveLayout();
+            try
+            {
+                await RefreshAsync();
+                await MotionSystem.RevealAsync(this, MotionSystem.Quick);
+                UpdateResponsiveLayout();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ProfileHistoryPage OnAppearing failed: {ex}");
+            }
         }
 
         private async Task RefreshAsync()

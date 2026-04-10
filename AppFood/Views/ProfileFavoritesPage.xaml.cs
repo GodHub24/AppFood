@@ -24,9 +24,16 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            await LoadFavoritesAsync();
-            await MotionSystem.RevealAsync(this, MotionSystem.Quick);
-            UpdateResponsiveLayout();
+            try
+            {
+                await LoadFavoritesAsync();
+                await MotionSystem.RevealAsync(this, MotionSystem.Quick);
+                UpdateResponsiveLayout();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ProfileFavoritesPage OnAppearing failed: {ex}");
+            }
         }
 
         private async Task LoadFavoritesAsync()

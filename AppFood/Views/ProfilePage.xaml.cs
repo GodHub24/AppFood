@@ -13,9 +13,16 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            string nickname = RecipeCardMapper.Sanitize(AppSession.CurrentNickname);
-            NicknameLabel.Text = $"@{(string.IsNullOrWhiteSpace(nickname) ? $"user{Math.Max(1, AppSession.CurrentUserId)}" : nickname)}";
-            await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            try
+            {
+                string nickname = RecipeCardMapper.Sanitize(AppSession.CurrentNickname);
+                NicknameLabel.Text = $"@{(string.IsNullOrWhiteSpace(nickname) ? $"user{Math.Max(1, AppSession.CurrentUserId)}" : nickname)}";
+                await MotionSystem.RevealAsync(this, MotionSystem.Standard);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ProfilePage OnAppearing failed: {ex}");
+            }
         }
 
         private async void OnPersonalClicked(object? sender, EventArgs e)

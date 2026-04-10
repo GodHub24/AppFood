@@ -19,8 +19,15 @@ namespace AppFood.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-            LoadData();
-            await MotionSystem.RevealAsync(this, MotionSystem.Quick);
+            try
+            {
+                LoadData();
+                await MotionSystem.RevealAsync(this, MotionSystem.Quick);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ProfileDiseasesPage OnAppearing failed: {ex}");
+            }
         }
 
         private void LoadData()

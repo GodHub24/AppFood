@@ -54,7 +54,14 @@ namespace AppFood.Views
                 System.Diagnostics.Debug.WriteLine($"CommunityPage animation failed: {ex}");
             }
 
-            UpdateResponsiveLayout();
+            try
+            {
+                UpdateResponsiveLayout();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"CommunityPage responsive layout failed: {ex}");
+            }
         }
 
         private async Task RefreshAllAsync()
@@ -309,7 +316,14 @@ namespace AppFood.Views
         protected override void OnSizeAllocated(double width, double height)
         {
             base.OnSizeAllocated(width, height);
-            UpdateResponsiveLayout();
+            try
+            {
+                UpdateResponsiveLayout();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"CommunityPage OnSizeAllocated failed: {ex}");
+            }
         }
 
         private void UpdateResponsiveLayout()
