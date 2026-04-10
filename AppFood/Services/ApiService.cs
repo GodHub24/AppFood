@@ -19,10 +19,7 @@ namespace AppFood.Services
 
         private static readonly string[] DefaultFallbackApiIps =
         {
-            "84.201.186.195",
-            "84.201.186.200",
-            "51.250.117.126",
-            "51.250.116.98"
+            "84.201.186.195"
         };
 
         private static readonly string[] FallbackApiIps =
@@ -111,7 +108,9 @@ namespace AppFood.Services
                 "auth/register",
                 HttpMethod.Post,
                 user,
-                requiresAuth: false);
+                requiresAuth: false,
+                maxBaseUrlsToTry: 2,
+                requestTimeout: TimeSpan.FromSeconds(12));
 
             if (!result.Success || result.Data is null)
             {
@@ -134,7 +133,9 @@ namespace AppFood.Services
                 "auth/signin",
                 HttpMethod.Post,
                 payload,
-                requiresAuth: false);
+                requiresAuth: false,
+                maxBaseUrlsToTry: 2,
+                requestTimeout: TimeSpan.FromSeconds(12));
 
             if (!result.Success || result.Data is null)
             {
@@ -245,6 +246,8 @@ namespace AppFood.Services
                 "generation/fridge/analyze",
                 requiresAuth: true,
                 promoteSuccessfulBaseUrl: true,
+                maxBaseUrlsToTry: null,
+                requestTimeout: null,
                 buildRequest: _ =>
                 {
                     MultipartFormDataContent content = new();
@@ -407,12 +410,16 @@ namespace AppFood.Services
             HttpMethod method,
             object? body,
             bool requiresAuth,
-            bool promoteSuccessfulBaseUrl = true)
+            bool promoteSuccessfulBaseUrl = true,
+            int? maxBaseUrlsToTry = null,
+            TimeSpan? requestTimeout = null)
         {
             return await SendWithCustomRequestAsync<T>(
                 relativePath,
                 requiresAuth,
                 promoteSuccessfulBaseUrl,
+                maxBaseUrlsToTry,
+                requestTimeout,
                 _ =>
                 {
                     HttpRequestMessage request = new(method, string.Empty);
@@ -435,12 +442,15 @@ namespace AppFood.Services
             string relativePath,
             bool requiresAuth,
             bool promoteSuccessfulBaseUrl,
+            int? maxBaseUrlsToTry,
+            TimeSpan? requestTimeout,
             Func<string, HttpRequestMessage> buildRequest)
         {
             Exception? lastTransportException = null;
             string? lastApiError = null;
+            int endpointLimit = Math.Max(1, maxBaseUrlsToTry ?? 5);
 
-            foreach (string baseUrl in OrderedBaseUrls().Take(5))
+            foreach (string baseUrl in OrderedBaseUrls().Take(endpointLimit))
             {
                 bool refreshAttemptedAfterUnauthorized = false;
 
@@ -481,8 +491,18 @@ namespace AppFood.Services
 
                     try
                     {
-                        using HttpResponseMessage response = await _httpClient.SendAsync(request);
-                        string raw = await response.Content.ReadAsStringAsync();
+                        using CancellationTokenSource? timeoutCts =
+                            requestTimeout.HasValue
+                                ? new CancellationTokenSource(requestTimeout.Value)
+                                : null;
+                        CancellationToken token = timeoutCts?.Token ?? CancellationToken.None;
+
+                        using HttpResponseMessage response = requestTimeout.HasValue
+                            ? await _httpClient.SendAsync(request, token)
+                            : await _httpClient.SendAsync(request);
+                        string raw = requestTimeout.HasValue
+                            ? await response.Content.ReadAsStringAsync(token)
+                            : await response.Content.ReadAsStringAsync();
 
                         if (requiresAuth &&
                             response.StatusCode == HttpStatusCode.Unauthorized &&
@@ -544,9 +564,13 @@ namespace AppFood.Services
             }
 
             string message = "Не удалось подключиться к серверу. Проверьте интернет и доступность https://api.delvian.ru.";
-            if (lastTransportException is TaskCanceledException)
+            if (lastTransportException is TaskCanceledException || lastTransportException is OperationCanceledException)
             {
-                if (relativePath.StartsWith("generation/recipe", StringComparison.OrdinalIgnoreCase))
+                if (IsAuthEndpoint(relativePath))
+                {
+                    message = "Сервер отвечает слишком долго при входе. Проверьте интернет и повторите попытку.";
+                }
+                else if (relativePath.StartsWith("generation/recipe", StringComparison.OrdinalIgnoreCase))
                 {
                     message = "Генерация заняла больше времени, чем обычно. Попробуйте ещё раз через несколько секунд.";
                 }
@@ -557,6 +581,11 @@ namespace AppFood.Services
             }
 
             return ApiResult<T>.Fail(message);
+        }
+
+        private static bool IsAuthEndpoint(string relativePath)
+        {
+            return relativePath.StartsWith("auth/", StringComparison.OrdinalIgnoreCase);
         }
 
         private static void ApplyPinnedHostHeaderIfIpFallback(HttpRequestMessage request)
