@@ -157,7 +157,8 @@ namespace ServerFood.Services
                 "Пиши ярко, но кратко. " +
                 "Название блюда делай в ресторанном, но понятном стиле. " +
                 "Шаги только на русском, без шаблонов и без английских слов. " +
-                "Если входных ингредиентов мало (даже один), всё равно придумай полноценное блюдо по фильтрам пользователя.";
+                "Если входных ингредиентов мало (даже один), всё равно придумай полноценное блюдо по фильтрам пользователя. " +
+                "Разрешено добавлять уместные базовые ингредиенты (масло, специи, соусы, зелень и т.п.), если они не исключены пользователем.";
 
             const int maxAttempts = 3;
             Exception? lastError = null;
@@ -268,7 +269,8 @@ namespace ServerFood.Services
                     "Ориентируйся только на название блюда. " +
                     "Натуральный свет, аккуратная ресторанная подача, аппетитная композиция, без текста, без водяных знаков, без коллажа, без людей.";
                 using CancellationTokenSource imageTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                imageTimeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
+                int imageTimeoutSeconds = Math.Clamp(_options.Fal.RequestTimeoutSeconds, 20, 180);
+                imageTimeoutCts.CancelAfter(TimeSpan.FromSeconds(imageTimeoutSeconds));
 
                 string raw = await InvokeFalModelAsync(
                     _options.Fal.ImageModel,
@@ -792,6 +794,7 @@ namespace ServerFood.Services
                 maxItems: 100,
                 maxItemLength: 160);
             ingredients = NormalizeIngredientsWithAmounts(ingredients);
+            ingredients = EnsureDishHasEnoughIngredients(request, ingredients);
             if (CountCyrillicEntries(ingredients) < Math.Max(1, ingredients.Count / 2))
             {
                 ingredients = BuildRussianIngredientFallback(request);
@@ -879,6 +882,7 @@ namespace ServerFood.Services
                 maxItems: 100,
                 maxItemLength: 160);
             ingredients = NormalizeIngredientsWithAmounts(ingredients);
+            ingredients = EnsureDishHasEnoughIngredients(request, ingredients);
             if (ingredients.Count == 0)
             {
                 ingredients.Add("Ингредиенты уточняются по описанию блюда.");
@@ -1027,6 +1031,7 @@ namespace ServerFood.Services
             sb.AppendLine("Шаги только на русском, без шаблонов.");
             sb.AppendLine("Дай минимум 4 конкретных шага приготовления без шаблонных фраз.");
             sb.AppendLine("Название блюда должно быть в ресторанном, но понятном стиле, естественным и аппетитным, без шаблонов вроде 'Домашний рецепт', 'Авторский рецепт', 'Delvian' или 'AI'.");
+            sb.AppendLine("Если пользователь передал только продукты, сам придумай подходящее блюдо и дополни состав уместными ингредиентами.");
             sb.AppendLine("Верни только JSON с полями title, description, imageUrl, ingredients, steps и nutrition-полями.");
             return sb.ToString();
         }
@@ -1053,21 +1058,6 @@ namespace ServerFood.Services
                 mealType = string.Empty;
             }
 
-            if (!string.IsNullOrWhiteSpace(dishType) && !string.IsNullOrWhiteSpace(mealType))
-            {
-                return $"{dishType} для {mealType.ToLowerInvariant()}";
-            }
-
-            if (!string.IsNullOrWhiteSpace(dishType))
-            {
-                return $"Сбалансированный {dishType.ToLowerInvariant()}";
-            }
-
-            if (!string.IsNullOrWhiteSpace(mealType))
-            {
-                return $"Сбалансированное блюдо на {mealType.ToLowerInvariant()}";
-            }
-
             if (request.Calories > 0)
             {
                 return $"Сбалансированный рецепт на {request.Calories} ккал";
@@ -1089,15 +1079,89 @@ namespace ServerFood.Services
 
             if (ingredientNames.Count >= 2)
             {
-                return $"Ароматное блюдо из {ingredientNames[0]} и {ingredientNames[1]}";
+                return BuildRestaurantStyleTitle(dishType, mealType, ingredientNames[0], ingredientNames[1]);
             }
 
             if (ingredientNames.Count == 1)
             {
-                return $"Авторское блюдо с {ingredientNames[0]}";
+                return BuildRestaurantStyleTitle(dishType, mealType, ingredientNames[0], null);
+            }
+
+            if (!string.IsNullOrWhiteSpace(dishType) || !string.IsNullOrWhiteSpace(mealType))
+            {
+                return BuildRestaurantStyleTitle(dishType, mealType, null, null);
             }
 
             return "Авторское сезонное блюдо в ресторанной подаче";
+        }
+
+        private static string BuildRestaurantStyleTitle(string? dishType, string? mealType, string? ingredient1, string? ingredient2)
+        {
+            string type = InputSanitizer.Clean(dishType, 80);
+            string meal = InputSanitizer.Clean(mealType, 80);
+            if (string.Equals(meal, "Любой", StringComparison.OrdinalIgnoreCase))
+            {
+                meal = string.Empty;
+            }
+
+            string pair = string.Empty;
+            if (!string.IsNullOrWhiteSpace(ingredient1) && !string.IsNullOrWhiteSpace(ingredient2))
+            {
+                pair = $"из {ingredient1} и {ingredient2}";
+            }
+            else if (!string.IsNullOrWhiteSpace(ingredient1))
+            {
+                pair = $"с {ingredient1}";
+            }
+
+            if (type.Contains("Первые", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.IsNullOrWhiteSpace(pair) ? "Крем-суп по-домашнему" : $"Крем-суп {pair}";
+            }
+
+            if (type.Contains("Вторые", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.IsNullOrWhiteSpace(pair) ? "Горячее блюдо шефа" : $"Горячее блюдо {pair}";
+            }
+
+            if (type.Contains("Салат", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.IsNullOrWhiteSpace(pair) ? "Тёплый салат шефа" : $"Тёплый салат {pair}";
+            }
+
+            if (type.Contains("Закуск", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.IsNullOrWhiteSpace(pair) ? "Авторская закуска" : $"Авторская закуска {pair}";
+            }
+
+            if (type.Contains("Выпеч", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.IsNullOrWhiteSpace(pair) ? "Домашняя выпечка шефа" : $"Домашняя выпечка {pair}";
+            }
+
+            if (type.Contains("Напит", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.IsNullOrWhiteSpace(pair) ? "Освежающий напиток шефа" : $"Освежающий напиток {pair}";
+            }
+
+            if (type.Contains("Десерт", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.IsNullOrWhiteSpace(pair) ? "Нежный десерт шефа" : $"Нежный десерт {pair}";
+            }
+
+            if (type.Contains("Гарнир", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.IsNullOrWhiteSpace(pair) ? "Ароматный гарнир" : $"Ароматный гарнир {pair}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(meal))
+            {
+                return string.IsNullOrWhiteSpace(pair)
+                    ? $"Блюдо шефа для {meal.ToLowerInvariant()}"
+                    : $"Блюдо для {meal.ToLowerInvariant()} {pair}";
+            }
+
+            return string.IsNullOrWhiteSpace(pair) ? "Авторское блюдо шефа" : $"Авторское блюдо {pair}";
         }
 
         private static bool IsGenericTitle(string value)
@@ -1605,12 +1669,92 @@ namespace ServerFood.Services
                 maxItems: 100,
                 maxItemLength: 160);
             fallback = NormalizeIngredientsWithAmounts(fallback);
+            fallback = EnsureDishHasEnoughIngredients(request, fallback);
             if (fallback.Count == 0)
             {
                 fallback.Add("Ингредиенты уточняются по описанию блюда.");
             }
 
             return fallback;
+        }
+
+        private static List<string> EnsureDishHasEnoughIngredients(
+            RecipeGenerationRequest request,
+            List<string> ingredients)
+        {
+            List<string> result = NormalizeIngredientsWithAmounts(ingredients);
+            if (result.Count >= 6)
+            {
+                return result;
+            }
+
+            HashSet<string> exclusions = new(
+                SplitNaturalList(request.ExcludeProducts)
+                    .Select(value => InputSanitizer.Clean(value, 80).ToLowerInvariant())
+                    .Where(value => !string.IsNullOrWhiteSpace(value)),
+                StringComparer.OrdinalIgnoreCase);
+
+            string dishType = request.DishTypes.FirstOrDefault() ?? string.Empty;
+            bool isDessert = dishType.Contains("десерт", StringComparison.OrdinalIgnoreCase);
+            bool isDrink = dishType.Contains("напит", StringComparison.OrdinalIgnoreCase);
+
+            List<string> pantry = isDessert
+                ? new List<string>
+                {
+                    "сахар — 1 ст. л.",
+                    "ванильный экстракт — 1/4 ч. л.",
+                    "лимонный сок — 1 ч. л.",
+                    "щепотка соли — по вкусу"
+                }
+                : isDrink
+                    ? new List<string>
+                    {
+                        "вода — 250 мл",
+                        "мёд — 1 ч. л.",
+                        "лимонный сок — 1 ч. л.",
+                        "лёд — 3-4 кубика"
+                    }
+                    : new List<string>
+                    {
+                        "оливковое масло — 1 ст. л.",
+                        "соль — по вкусу",
+                        "перец чёрный — по вкусу",
+                        "лук репчатый — 1 шт.",
+                        "чеснок — 1 зубчик",
+                        "свежая зелень — по вкусу"
+                    };
+
+            HashSet<string> existingNames = new(
+                result.Select(ExtractIngredientName).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.ToLowerInvariant()),
+                StringComparer.OrdinalIgnoreCase);
+
+            foreach (string addition in pantry)
+            {
+                if (result.Count >= 6)
+                {
+                    break;
+                }
+
+                string ingredientName = ExtractIngredientName(addition).ToLowerInvariant();
+                if (string.IsNullOrWhiteSpace(ingredientName) || existingNames.Contains(ingredientName))
+                {
+                    continue;
+                }
+
+                bool isExcluded = exclusions.Any(excluded =>
+                    ingredientName.Contains(excluded, StringComparison.OrdinalIgnoreCase) ||
+                    excluded.Contains(ingredientName, StringComparison.OrdinalIgnoreCase));
+
+                if (isExcluded)
+                {
+                    continue;
+                }
+
+                result.Add(addition);
+                existingNames.Add(ingredientName);
+            }
+
+            return NormalizeIngredientsWithAmounts(result);
         }
 
         private static string ExtractJson(string text)
