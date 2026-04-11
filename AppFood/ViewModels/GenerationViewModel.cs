@@ -442,12 +442,12 @@ namespace AppFood.ViewModels
                 .ToList();
 
             string safeDishName = string.IsNullOrWhiteSpace(form.DishName)
-                ? "Адаптированный домашний рецепт"
+                ? string.Empty
                 : RecipeCardMapper.Sanitize(form.DishName);
 
             if (restrictionMarkers.Any(marker => IsRelatedTerm(safeDishName, marker)))
             {
-                safeDishName = "Адаптированный домашний рецепт";
+                safeDishName = string.Empty;
             }
 
             bool hasRestrictedFridgeProduct = _fridgeProducts.Any(product =>
@@ -632,7 +632,7 @@ namespace AppFood.ViewModels
                 return request.MealType;
             }
 
-            return "Авторский рецепт";
+            return "Блюдо из доступных ингредиентов";
         }
 
         private static string BuildImageIngredients(RecipeGenerationRequest request)
@@ -650,23 +650,41 @@ namespace AppFood.ViewModels
 
         private static string BuildFallbackTitle(RecipeGenerationRequest request)
         {
-            if (!string.IsNullOrWhiteSpace(request.DishName))
+            string requested = RecipeCardMapper.Sanitize(request.DishName);
+            if (!string.IsNullOrWhiteSpace(requested))
             {
-                return request.DishName;
+                return requested;
             }
 
-            if (request.DishTypes.Count > 0 && !string.IsNullOrWhiteSpace(request.DishTypes[0]))
+            string dishType = request.DishTypes.Count > 0
+                ? RecipeCardMapper.Sanitize(request.DishTypes[0])
+                : string.Empty;
+            string firstProduct = SplitTerms(request.IncludeProducts).FirstOrDefault() ??
+                request.FridgeProducts.Select(RecipeCardMapper.Sanitize).FirstOrDefault() ??
+                string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(dishType) && !string.IsNullOrWhiteSpace(firstProduct))
             {
-                return $"{request.DishTypes[0]} от Delvian";
+                return $"{dishType} с {firstProduct}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(dishType))
+            {
+                return $"Сытный {dishType.ToLowerInvariant()}";
             }
 
             if (!string.IsNullOrWhiteSpace(request.MealType) &&
                 !string.Equals(request.MealType, "Любой", StringComparison.OrdinalIgnoreCase))
             {
-                return $"{request.MealType} от Delvian";
+                return $"Блюдо на {request.MealType.ToLowerInvariant()}";
             }
 
-            return "Авторский рецепт от Delvian";
+            if (!string.IsNullOrWhiteSpace(firstProduct))
+            {
+                return $"Блюдо с {firstProduct}";
+            }
+
+            return "Блюдо из доступных ингредиентов";
         }
 
         private static List<string> EnsureIngredientAmounts(List<string> ingredients)

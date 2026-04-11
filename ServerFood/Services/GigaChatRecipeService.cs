@@ -52,18 +52,14 @@ namespace ServerFood.Services
             {
                 recipe = await GenerateRecipeViaApiAsync(normalized, prompt, cancellationToken);
             }
-            catch (TimeoutException)
-            {
-                throw;
-            }
-            catch (InvalidOperationException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "AI generation failed with unexpected error.");
-                throw new InvalidOperationException("AI service is temporarily unavailable.");
+                _logger.LogWarning(ex, "AI generation failed; returning fallback recipe.");
+                recipe = BuildFallbackGeneratedRecipeFromText(prompt, normalized);
             }
 
             return new RecipeGenerationResponse
@@ -179,21 +175,7 @@ namespace ServerFood.Services
                             model = _options.Fal.RecipeLlmModelName,
                             prompt = $"{attemptPrompt}\n\n{formatInstructions}",
                             max_tokens = Math.Clamp(_options.Fal.RecipeMaxTokens, 256, 8192),
-                            temperature = 0.3m,
-                            response_format = "json",
-                            messages = new[]
-                            {
-                                new
-                                {
-                                    role = "system",
-                                    content = "You are a chef and nutrition assistant. Return valid JSON only."
-                                },
-                                new
-                                {
-                                    role = "user",
-                                    content = $"{attemptPrompt}\n\n{formatInstructions}"
-                                }
-                            }
+                            temperature = 0.3m
                         },
                         attemptTimeoutCts.Token);
 
@@ -246,11 +228,6 @@ namespace ServerFood.Services
                 }
             }
 
-            if (lastError is TimeoutException)
-            {
-                throw lastError;
-            }
-
             if (bestRecipe is not null)
             {
                 _logger.LogWarning("Using best-effort recipe fallback after AI retries were exhausted.");
@@ -268,7 +245,8 @@ namespace ServerFood.Services
                 return bestRecipe;
             }
 
-            throw new InvalidOperationException("AI service is temporarily unavailable.");
+            _logger.LogWarning(lastError, "AI recipe generation failed after all attempts. Returning resilient fallback recipe.");
+            return BuildFallbackGeneratedRecipeFromText(prompt, request);
         }
 
         private async Task<string> TryGenerateImageUrlAsync(
@@ -770,10 +748,6 @@ namespace ServerFood.Services
             string title = InputSanitizer.Clean(
                 GetString(root, string.Empty, "title", "name", "dishName", "dish"),
                 200);
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                title = BuildFallbackTitle(request);
-            }
 
             string description = InputSanitizer.Clean(
                 GetString(root, "Рецепт сгенерирован AI-сервисом.", "description", "summary"),
@@ -805,6 +779,10 @@ namespace ServerFood.Services
                 maxItems: 100,
                 maxItemLength: 160);
             ingredients = NormalizeIngredientsWithAmounts(ingredients);
+            if (string.IsNullOrWhiteSpace(title) || IsGenericTitle(title))
+            {
+                title = BuildFallbackTitle(request, ingredients);
+            }
 
             string imageUrlRaw = GetString(root, string.Empty, "imageUrl", "image_url", "image", "photoUrl", "pictureUrl");
             string imageUrl = InputSanitizer.TryGetSafeHttpUri(imageUrlRaw, out Uri? imageUri) &&
@@ -834,6 +812,10 @@ namespace ServerFood.Services
                 stepsRaw,
                 maxItems: 100,
                 maxItemLength: 300));
+            if (steps.Count < 4)
+            {
+                steps = BuildStructuredFallbackSteps(request, ingredients, title, modelContent);
+            }
 
             return new GeneratedRecipeDto
             {
@@ -862,8 +844,6 @@ namespace ServerFood.Services
 
         private static GeneratedRecipeDto BuildFallbackGeneratedRecipeFromText(string modelContent, RecipeGenerationRequest request)
         {
-            string title = BuildFallbackTitle(request);
-
             List<string> ingredients = InputSanitizer.CleanList(
                 SplitNaturalList(request.IncludeProducts).Concat(request.FridgeProducts).ToList(),
                 maxItems: 100,
@@ -874,10 +854,16 @@ namespace ServerFood.Services
                 ingredients.Add("Ингредиенты уточняются по описанию блюда.");
             }
 
+            string title = BuildFallbackTitle(request, ingredients);
+
             List<string> steps = NormalizeSteps(InputSanitizer.CleanList(
                 SplitNaturalList(modelContent),
                 maxItems: 100,
                 maxItemLength: 300));
+            if (steps.Count < 4)
+            {
+                steps = BuildStructuredFallbackSteps(request, ingredients, title, modelContent);
+            }
 
             string description = InputSanitizer.Clean(modelContent, 2000);
             if (string.IsNullOrWhiteSpace(description))
@@ -1005,6 +991,7 @@ namespace ServerFood.Services
             sb.AppendLine($"Satiety index: {request.SatietyIndex}");
             sb.AppendLine("Each ingredient must include quantity and unit (г, мл, шт., ч.л., ст.л. or 'по вкусу').");
             sb.AppendLine("Provide at least 4 clear cooking steps.");
+            sb.AppendLine("Recipe title must be a natural Russian dish name, without template phrases like 'Домашний рецепт', 'Авторский рецепт', 'Delvian' or 'AI'.");
             sb.AppendLine("Return JSON with title, imageUrl, ingredients, steps and nutrition fields.");
             return sb.ToString();
         }
@@ -1014,17 +1001,10 @@ namespace ServerFood.Services
             return string.IsNullOrWhiteSpace(raw) ? "Not specified" : raw.Trim();
         }
 
-        private static string BuildFallbackTitle(RecipeGenerationRequest request)
+        private static string BuildFallbackTitle(RecipeGenerationRequest request, IReadOnlyList<string>? normalizedIngredients = null)
         {
-            static bool IsGeneric(string value)
-            {
-                return string.Equals(value, "Домашний рецепт", StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(value, "Адаптированный домашний рецепт", StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(value, "Not specified", StringComparison.OrdinalIgnoreCase);
-            }
-
             string requested = InputSanitizer.Clean(request.DishName, 120);
-            if (!string.IsNullOrWhiteSpace(requested) && !IsGeneric(requested))
+            if (!string.IsNullOrWhiteSpace(requested) && !IsGenericTitle(requested))
             {
                 return requested;
             }
@@ -1038,9 +1018,40 @@ namespace ServerFood.Services
                 mealType = string.Empty;
             }
 
-            string firstIngredient = SplitNaturalList(request.IncludeProducts)
-                .Select(item => InputSanitizer.Clean(item, 60))
-                .FirstOrDefault(item => !string.IsNullOrWhiteSpace(item)) ?? string.Empty;
+            List<string> ingredientNames = new();
+            if (normalizedIngredients is not null)
+            {
+                ingredientNames.AddRange(normalizedIngredients
+                    .Select(ExtractIngredientName)
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Distinct(StringComparer.OrdinalIgnoreCase));
+            }
+
+            if (ingredientNames.Count == 0)
+            {
+                ingredientNames.AddRange(SplitNaturalList(request.IncludeProducts)
+                    .Select(item => InputSanitizer.Clean(item, 60))
+                    .Where(item => !string.IsNullOrWhiteSpace(item))
+                    .Distinct(StringComparer.OrdinalIgnoreCase));
+            }
+
+            if (ingredientNames.Count == 0)
+            {
+                ingredientNames.AddRange(request.FridgeProducts
+                    .Select(item => InputSanitizer.Clean(item, 60))
+                    .Where(item => !string.IsNullOrWhiteSpace(item))
+                    .Distinct(StringComparer.OrdinalIgnoreCase));
+            }
+
+            string firstIngredient = ingredientNames.ElementAtOrDefault(0) ?? string.Empty;
+            string secondIngredient = ingredientNames.ElementAtOrDefault(1) ?? string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(dishType) &&
+                !string.IsNullOrWhiteSpace(firstIngredient) &&
+                !string.IsNullOrWhiteSpace(secondIngredient))
+            {
+                return $"{dishType} с {firstIngredient} и {secondIngredient}";
+            }
 
             if (!string.IsNullOrWhiteSpace(dishType) && !string.IsNullOrWhiteSpace(firstIngredient))
             {
@@ -1049,20 +1060,115 @@ namespace ServerFood.Services
 
             if (!string.IsNullOrWhiteSpace(dishType))
             {
-                return $"{dishType} от Delvian AI";
+                return $"{dishType} с ярким вкусом";
+            }
+
+            if (!string.IsNullOrWhiteSpace(firstIngredient) && !string.IsNullOrWhiteSpace(secondIngredient))
+            {
+                return $"Блюдо из {firstIngredient} и {secondIngredient}";
             }
 
             if (!string.IsNullOrWhiteSpace(firstIngredient))
             {
-                return $"Авторский рецепт с {firstIngredient}";
+                return $"Блюдо с {firstIngredient}";
             }
 
             if (!string.IsNullOrWhiteSpace(mealType))
             {
-                return $"{mealType} от Delvian AI";
+                return $"Сытное блюдо на {mealType.ToLowerInvariant()}";
             }
 
-            return "Авторский рецепт от Delvian AI";
+            return "Сезонное блюдо из доступных ингредиентов";
+        }
+
+        private static bool IsGenericTitle(string value)
+        {
+            string normalized = InputSanitizer.Clean(value, 200).ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(normalized))
+            {
+                return true;
+            }
+
+            return normalized is "домашний рецепт" or "адаптированный домашний рецепт" or "not specified" ||
+                   normalized.Contains("авторский рецепт", StringComparison.Ordinal) ||
+                   normalized.Contains("delvian", StringComparison.Ordinal) ||
+                   normalized.Contains("ai", StringComparison.Ordinal);
+        }
+
+        private static string ExtractIngredientName(string raw)
+        {
+            string value = InputSanitizer.Clean(raw, 160);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            string[] separators = { " — ", " - ", " – ", ": ", " = " };
+            foreach (string separator in separators)
+            {
+                int idx = value.IndexOf(separator, StringComparison.Ordinal);
+                if (idx > 0)
+                {
+                    return value[..idx].Trim();
+                }
+            }
+
+            return value.Trim();
+        }
+
+        private static List<string> BuildStructuredFallbackSteps(
+            RecipeGenerationRequest request,
+            IReadOnlyList<string> ingredients,
+            string title,
+            string? modelContent = null)
+        {
+            List<string> ingredientNames = ingredients
+                .Select(ExtractIngredientName)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(8)
+                .ToList();
+
+            string ingredientSummary = ingredientNames.Count > 0
+                ? string.Join(", ", ingredientNames.Take(4))
+                : "подготовленные продукты";
+
+            int totalMinutes = Math.Clamp(request.CookingTimeMinutes, 12, 180);
+            int prepMinutes = Math.Clamp(totalMinutes / 4, 5, 25);
+            int cookMinutes = Math.Clamp(totalMinutes / 2, 8, 70);
+            int finishMinutes = Math.Max(3, totalMinutes - prepMinutes - cookMinutes);
+
+            List<string> steps = new()
+            {
+                $"Промойте и обсушите {ingredientSummary}; нарежьте продукты на кусочки одинакового размера, чтобы «{title}» готовился равномерно (примерно {prepMinutes} мин).",
+                $"Разогрейте сковороду или сотейник на среднем огне, добавьте 1-2 ст. л. масла и сначала прогрейте более плотные ингредиенты 3-4 минуты, помешивая.",
+                $"Добавьте остальные ингредиенты, приправьте солью и специями по вкусу, убавьте огонь до среднего-низкого и готовьте под крышкой около {cookMinutes} мин, периодически перемешивая.",
+                $"Проверьте текстуру: продукты должны стать мягкими, но не разваренными; при необходимости влейте 2-4 ст. л. воды и доведите до нужной консистенции за {finishMinutes} мин.",
+                $"Перед подачей дайте блюду постоять 2-3 минуты, затем подавайте горячим, добавив свежую зелень или подходящий соус по вкусу."
+            };
+
+            if (!string.IsNullOrWhiteSpace(modelContent))
+            {
+                List<string> fromModel = NormalizeSteps(InputSanitizer.CleanList(
+                    SplitNaturalList(modelContent),
+                    maxItems: 100,
+                    maxItemLength: 300));
+
+                foreach (string step in fromModel)
+                {
+                    if (steps.Count >= 10)
+                    {
+                        break;
+                    }
+
+                    if (step.Length >= 35 && !steps.Any(existing => string.Equals(existing, step, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        steps.Add(step);
+                    }
+                }
+            }
+
+            return NormalizeSteps(steps).Take(10).ToList();
         }
 
         private static string BuildFallbackImageUrl(string seedSource, IEnumerable<string>? ingredients = null, string? query = null)
