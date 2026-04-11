@@ -76,7 +76,7 @@ namespace ServerFood.Controllers
                 _logger.LogWarning(ex, "AI generation timeout.");
                 return StatusCode(StatusCodes.Status504GatewayTimeout, new
                 {
-                    message = "AI service timed out. Please try again in a moment."
+                    message = "AI-сервис не ответил вовремя. Повторите попытку через несколько секунд."
                 });
             }
             catch (Exception ex)
@@ -84,7 +84,7 @@ namespace ServerFood.Controllers
                 _logger.LogError(ex, "Unexpected generation error.");
                 return StatusCode(StatusCodes.Status503ServiceUnavailable, new
                 {
-                    message = "Generation service is temporarily unavailable."
+                    message = "Сервис генерации временно недоступен."
                 });
             }
         }
@@ -97,19 +97,19 @@ namespace ServerFood.Controllers
         {
             if (!string.IsNullOrWhiteSpace(manualProducts) && manualProducts.Length > 4000)
             {
-                return BadRequest(new { message = "Products list is too long." });
+                return BadRequest(new { message = "Список продуктов слишком длинный." });
             }
 
             if (photo is not null)
             {
                 if (photo.Length <= 0 || photo.Length > MaxPhotoSizeBytes)
                 {
-                    return BadRequest(new { message = "Invalid file size." });
+                    return BadRequest(new { message = "Недопустимый размер файла." });
                 }
 
                 if (!AllowedImageContentTypes.Contains(photo.ContentType))
                 {
-                    return BadRequest(new { message = "Unsupported file type. Allowed: JPEG/PNG/WEBP." });
+                    return BadRequest(new { message = "Неподдерживаемый тип файла. Разрешены: JPEG/PNG/WEBP." });
                 }
             }
 
@@ -128,7 +128,11 @@ namespace ServerFood.Controllers
                    message.Contains("timed out", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("AI service", StringComparison.OrdinalIgnoreCase) ||
                    message.Contains("AI-сервис", StringComparison.OrdinalIgnoreCase) ||
-                   message.Contains("временно недоступ", StringComparison.OrdinalIgnoreCase);
+                   message.Contains("Сервис генерации", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("временно недоступ", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("не ответил вовремя", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("AI-СЃРµСЂРІРёСЃ", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("РІСЂРµРјРµРЅРЅРѕ РЅРµРґРѕСЃС‚СѓРї", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

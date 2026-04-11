@@ -78,7 +78,7 @@ namespace ServerFood.DTOs
         public string Title { get; set; } = string.Empty;
 
         [StringLength(120)]
-        public string AuthorName { get; set; } = "AI Chef";
+        public string AuthorName { get; set; } = "ИИ Шеф";
 
         [StringLength(2000)]
         public string Description { get; set; } = string.Empty;
