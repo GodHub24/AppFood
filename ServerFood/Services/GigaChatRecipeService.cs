@@ -157,6 +157,8 @@ namespace ServerFood.Services
                 "Пиши ярко, но кратко. " +
                 "Название блюда делай в ресторанном, но понятном стиле. " +
                 "Шаги только на русском, без шаблонов и без английских слов. " +
+                "Сформируй подробный пошаговый рецепт минимум из 8 шагов. " +
+                "Каждый шаг должен содержать: конкретное действие, время (минуты), режим нагрева/температуру при необходимости и признак готовности. " +
                 "Если входных ингредиентов мало (даже один), всё равно придумай полноценное блюдо по фильтрам пользователя. " +
                 "Разрешено добавлять уместные базовые ингредиенты (масло, специи, соусы, зелень и т.п.), если они не исключены пользователем. " +
                 "title обязан быть конкретным, без шаблонных слов 'рецепт' и 'блюдо'. " +
@@ -237,9 +239,13 @@ namespace ServerFood.Services
             {
                 _logger.LogWarning("Using best-effort recipe fallback after AI retries were exhausted.");
                 bestRecipe.Steps = NormalizeSteps(bestRecipe.Steps);
-                if (bestRecipe.Steps.Count == 0)
+                if (bestRecipe.Steps.Count < 8)
                 {
-                    bestRecipe = BuildFallbackGeneratedRecipeFromText(string.Empty, request);
+                    bestRecipe.Steps = BuildStructuredFallbackSteps(
+                        request,
+                        bestRecipe.Ingredients,
+                        bestRecipe.Title,
+                        string.Join(". ", bestRecipe.Steps));
                 }
 
                 if (string.IsNullOrWhiteSpace(bestRecipe.ImageUrl))
@@ -1031,7 +1037,9 @@ namespace ServerFood.Services
             sb.AppendLine("Пиши title, description и steps только на русском языке.");
             sb.AppendLine("Каждый ингредиент указывай с количеством и единицей (г, мл, шт., ч.л., ст.л. или 'по вкусу').");
             sb.AppendLine("Шаги только на русском, без шаблонов.");
-            sb.AppendLine("Дай минимум 4 конкретных шага приготовления без шаблонных фраз.");
+            sb.AppendLine("Сделай рецепт максимально подробным и именно пошаговым.");
+            sb.AppendLine("Минимум 8 шагов приготовления.");
+            sb.AppendLine("Для каждого шага укажи: действие, время, режим нагрева/температуру (если применимо) и понятный признак готовности.");
             sb.AppendLine("Название блюда должно быть в ресторанном, но понятном стиле, естественным и аппетитным, без шаблонов вроде 'Домашний рецепт', 'Авторский рецепт', 'Delvian' или 'AI'.");
             sb.AppendLine("Если пользователь передал только продукты, сам придумай подходящее блюдо и дополни состав уместными ингредиентами.");
             sb.AppendLine("КБЖУ и калории указывай реалистично: значения должны соответствовать списку ингредиентов, числу порций и шагам приготовления.");
@@ -1230,7 +1238,10 @@ namespace ServerFood.Services
                 $"Разогрейте сковороду или сотейник на среднем огне, добавьте 1-2 ст. л. масла и сначала прогрейте более плотные ингредиенты 3-4 минуты, помешивая.",
                 $"Добавьте остальные ингредиенты, приправьте солью и специями по вкусу, убавьте огонь до среднего-низкого и готовьте под крышкой около {cookMinutes} мин, периодически перемешивая.",
                 $"Проверьте текстуру: продукты должны стать мягкими, но не разваренными; при необходимости влейте 2-4 ст. л. воды и доведите до нужной консистенции за {finishMinutes} мин.",
-                $"Перед подачей дайте блюду постоять 2-3 минуты, затем подавайте горячим, добавив свежую зелень или подходящий соус по вкусу."
+                $"Снимите крышку и на среднем огне выпарите лишнюю влагу 1-2 минуты, пока вкус не станет более концентрированным.",
+                $"Попробуйте блюдо и отрегулируйте баланс: добавьте кислоту (сок лимона) или щепотку сахара, если требуется выровнять вкус.",
+                $"Выключите огонь, вмешайте финальные ароматические добавки (зелень, чеснок, специи) и дайте блюду отдохнуть 2-3 минуты.",
+                $"Подавайте горячим на подогретой тарелке, при желании добавьте соус или гарнир, чтобы подчеркнуть вкус «{title}»."
             };
 
             if (!string.IsNullOrWhiteSpace(modelContent))
@@ -1254,7 +1265,13 @@ namespace ServerFood.Services
                 }
             }
 
-            return NormalizeSteps(steps).Take(10).ToList();
+            List<string> normalized = NormalizeSteps(steps).Take(12).ToList();
+            if (normalized.Count < 8)
+            {
+                normalized.Add("Подайте блюдо сразу после приготовления, пока сохраняются аромат и текстура.");
+            }
+
+            return NormalizeSteps(normalized).Take(12).ToList();
         }
 
         private static string BuildFallbackImageUrl(string seedSource, IEnumerable<string>? ingredients = null, string? query = null)
@@ -1518,25 +1535,7 @@ namespace ServerFood.Services
 
         private static string BuildAttemptPrompt(string basePrompt, int attempt)
         {
-            if (attempt <= 1)
-            {
-                return basePrompt;
-            }
-
-            StringBuilder sb = new();
-            sb.AppendLine(basePrompt);
-            sb.AppendLine();
-            sb.AppendLine("Сгенерируй рецепт заново и улучши качество.");
-            sb.AppendLine("Строгие требования:");
-            sb.AppendLine("- Пиши ярко, но кратко.");
-            sb.AppendLine("- Минимум 5 уникальных шагов приготовления.");
-            sb.AppendLine("- Каждый шаг должен быть конкретным и относиться именно к этому блюду.");
-            sb.AppendLine("- Шаги только на русском, без шаблонов.");
-            sb.AppendLine("- Добавляй измеримые детали: минуты, интенсивность огня, признаки готовности.");
-            sb.AppendLine("- Не используй шаблоны вроде 'Подготовьте ингредиенты', 'Смешайте и доведите до готовности', 'Подавайте блюдо'.");
-            sb.AppendLine("- Не дублируй шаги.");
-            sb.AppendLine("- Название блюда делай в ресторанном, но понятном стиле.");
-            return sb.ToString();
+            return basePrompt;
         }
 
         private static bool IsRecipeDetailedEnough(GeneratedRecipeDto recipe, out string reason)
@@ -1554,7 +1553,7 @@ namespace ServerFood.Services
             }
 
             List<string> steps = NormalizeSteps(recipe.Steps);
-            if (steps.Count < 4)
+            if (steps.Count < 8)
             {
                 reason = "Too few steps.";
                 return false;
@@ -1581,7 +1580,7 @@ namespace ServerFood.Services
                 return hasDuration || hasTemperature || hasTechnique || step.Length >= 55;
             });
 
-            if (detailedCount < Math.Max(3, steps.Count / 2))
+            if (detailedCount < Math.Max(5, steps.Count / 2))
             {
                 reason = "Steps are not specific enough.";
                 return false;
