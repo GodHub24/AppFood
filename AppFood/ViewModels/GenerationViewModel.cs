@@ -209,7 +209,7 @@ namespace AppFood.ViewModels
             GeneratedRecipe generated = result.Data.Recipe;
             generated.Title = RecipeCardMapper.Sanitize(generated.Title);
             generated.AuthorName = RecipeCardMapper.Sanitize(generated.AuthorName);
-            generated.Description = SanitizeGeneratedDescription(generated.Description);
+            generated.Description = SanitizeGeneratedDescription(generated.Description, generated.Title, generated.Ingredients);
             string imageByRecipe = _apiService.NormalizeImageUrl(generated.ImageUrl);
             generated.Vitamins = RecipeCardMapper.Sanitize(generated.Vitamins);
             generated.MacroElements = RecipeCardMapper.Sanitize(generated.MacroElements);
@@ -253,12 +253,15 @@ namespace AppFood.ViewModels
             if (string.IsNullOrWhiteSpace(imageByRecipe))
             {
                 string imageDishName = generated.Title;
-                string imageContext = imageDishName;
+                string imageIngredients = BuildImageIngredientsFromGeneratedRecipe(generated);
+                string imageContext = string.IsNullOrWhiteSpace(imageIngredients)
+                    ? imageDishName
+                    : $"{imageDishName}, {imageIngredients}";
 
                 try
                 {
                     ApiResult<string> imageResult = await _apiService
-                        .GetRecipeImageByGetAsync(imageDishName, string.Empty)
+                        .GetRecipeImageByGetAsync(imageDishName, imageIngredients)
                         .WaitAsync(TimeSpan.FromSeconds(12));
                     if (imageResult.Success && !string.IsNullOrWhiteSpace(imageResult.Data))
                     {
@@ -689,10 +692,34 @@ namespace AppFood.ViewModels
                 .Take(8));
         }
 
+        private static string BuildImageIngredientsFromGeneratedRecipe(GeneratedRecipe recipe)
+        {
+            if (recipe.Ingredients.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            return string.Join(", ", recipe.Ingredients
+                .Select(value => RecipeCardMapper.Sanitize(value))
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value =>
+                {
+                    int delimiterIndex = value.IndexOf("—", StringComparison.Ordinal);
+                    if (delimiterIndex > 0)
+                    {
+                        return value[..delimiterIndex].Trim();
+                    }
+
+                    return value;
+                })
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(6));
+        }
+
         private static string BuildFallbackTitle(RecipeGenerationRequest request)
         {
             string requested = RecipeCardMapper.Sanitize(request.DishName);
-            if (!string.IsNullOrWhiteSpace(requested))
+            if (!string.IsNullOrWhiteSpace(requested) && !IsGenericTitle(requested))
             {
                 return requested;
             }
@@ -715,87 +742,137 @@ namespace AppFood.ViewModels
                 return BuildRestaurantStyleTitle(dishType, mealType, ingredient1, ingredient2);
             }
 
-            if (request.Calories > 0)
-            {
-                return $"Авторское блюдо шефа на {request.Calories} ккал";
-            }
-
-            if (request.Portions > 1)
-            {
-                return $"Домашнее блюдо шефа на {request.Portions} порции";
-            }
-
             if (!string.IsNullOrWhiteSpace(ingredient1) && !string.IsNullOrWhiteSpace(ingredient2))
             {
-                return $"Ароматное блюдо из {ingredient1} и {ingredient2}";
+                return $"Домашнее блюдо с {ingredient1} и {ingredient2}";
             }
 
             if (!string.IsNullOrWhiteSpace(ingredient1))
             {
-                return $"Авторское блюдо с {ingredient1}";
+                return $"Домашнее блюдо с {ingredient1}";
             }
 
-            return "Авторское сезонное блюдо";
+            return "Домашнее блюдо с ярким вкусом";
         }
 
         private static string BuildRestaurantStyleTitle(string dishType, string mealType, string ingredient1, string ingredient2)
         {
             string pair = string.Empty;
+            string single = string.Empty;
             if (!string.IsNullOrWhiteSpace(ingredient1) && !string.IsNullOrWhiteSpace(ingredient2))
             {
-                pair = $"из {ingredient1} и {ingredient2}";
+                pair = $"{ingredient1} и {ingredient2}";
             }
             else if (!string.IsNullOrWhiteSpace(ingredient1))
             {
-                pair = $"с {ingredient1}";
+                single = ingredient1;
             }
 
             if (dishType.Contains("Первые", StringComparison.OrdinalIgnoreCase))
             {
-                return string.IsNullOrWhiteSpace(pair) ? "Крем-суп шефа" : $"Крем-суп {pair}";
+                return !string.IsNullOrWhiteSpace(pair)
+                    ? $"Нежный суп с {pair}"
+                    : !string.IsNullOrWhiteSpace(single)
+                        ? $"Нежный суп с {single}"
+                        : "Нежный домашний суп";
             }
 
             if (dishType.Contains("Вторые", StringComparison.OrdinalIgnoreCase))
             {
-                return string.IsNullOrWhiteSpace(pair) ? "Горячее блюдо шефа" : $"Горячее блюдо {pair}";
+                return !string.IsNullOrWhiteSpace(pair)
+                    ? $"Сытное горячее с {pair}"
+                    : !string.IsNullOrWhiteSpace(single)
+                        ? $"Сытное горячее с {single}"
+                        : "Сытное горячее блюдо";
             }
 
             if (dishType.Contains("Салат", StringComparison.OrdinalIgnoreCase))
             {
-                return string.IsNullOrWhiteSpace(pair) ? "Тёплый салат шефа" : $"Тёплый салат {pair}";
+                return !string.IsNullOrWhiteSpace(pair)
+                    ? $"Свежий салат с {pair}"
+                    : !string.IsNullOrWhiteSpace(single)
+                        ? $"Свежий салат с {single}"
+                        : "Свежий сезонный салат";
             }
 
             if (dishType.Contains("Закуск", StringComparison.OrdinalIgnoreCase))
             {
-                return string.IsNullOrWhiteSpace(pair) ? "Авторская закуска" : $"Авторская закуска {pair}";
+                return !string.IsNullOrWhiteSpace(pair)
+                    ? $"Тёплая закуска с {pair}"
+                    : !string.IsNullOrWhiteSpace(single)
+                        ? $"Тёплая закуска с {single}"
+                        : "Тёплая закуска с травами";
             }
 
             if (dishType.Contains("Напит", StringComparison.OrdinalIgnoreCase))
             {
-                return string.IsNullOrWhiteSpace(pair) ? "Освежающий напиток шефа" : $"Освежающий напиток {pair}";
+                return !string.IsNullOrWhiteSpace(pair)
+                    ? $"Освежающий напиток с {pair}"
+                    : !string.IsNullOrWhiteSpace(single)
+                        ? $"Освежающий напиток с {single}"
+                        : "Освежающий домашний напиток";
             }
 
             if (dishType.Contains("Десерт", StringComparison.OrdinalIgnoreCase))
             {
-                return string.IsNullOrWhiteSpace(pair) ? "Нежный десерт шефа" : $"Нежный десерт {pair}";
+                return !string.IsNullOrWhiteSpace(pair)
+                    ? $"Нежный десерт с {pair}"
+                    : !string.IsNullOrWhiteSpace(single)
+                        ? $"Нежный десерт с {single}"
+                        : "Нежный домашний десерт";
             }
 
             if (!string.IsNullOrWhiteSpace(mealType))
             {
-                return string.IsNullOrWhiteSpace(pair)
-                    ? $"Блюдо шефа для {mealType.ToLowerInvariant()}"
-                    : $"Блюдо для {mealType.ToLowerInvariant()} {pair}";
+                string loweredMeal = mealType.ToLowerInvariant();
+                if (!string.IsNullOrWhiteSpace(pair))
+                {
+                    return $"Сытное блюдо для {loweredMeal} с {pair}";
+                }
+
+                if (!string.IsNullOrWhiteSpace(single))
+                {
+                    return $"Сытное блюдо для {loweredMeal} с {single}";
+                }
+
+                return $"Сытное блюдо для {loweredMeal}";
             }
 
-            return string.IsNullOrWhiteSpace(pair) ? "Авторское блюдо шефа" : $"Авторское блюдо {pair}";
+            if (!string.IsNullOrWhiteSpace(pair))
+            {
+                return $"Домашнее блюдо с {pair}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(single))
+            {
+                return $"Домашнее блюдо с {single}";
+            }
+
+            return "Домашнее блюдо с ярким вкусом";
         }
 
-        private static string SanitizeGeneratedDescription(string? rawDescription)
+        private static bool IsGenericTitle(string title)
+        {
+            string normalized = RecipeCardMapper.Sanitize(title).ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(normalized))
+            {
+                return true;
+            }
+
+            return normalized.Contains("рецепт", StringComparison.Ordinal) ||
+                   normalized.Contains("блюдо шефа", StringComparison.Ordinal) ||
+                   normalized.Contains("авторское блюдо", StringComparison.Ordinal) ||
+                   normalized.Contains("сбалансированный", StringComparison.Ordinal) ||
+                   normalized.Contains("delvian", StringComparison.Ordinal) ||
+                   normalized.Equals("ai", StringComparison.Ordinal);
+        }
+
+        private static string SanitizeGeneratedDescription(string? rawDescription, string? title, IReadOnlyList<string> ingredients)
         {
             string description = RecipeCardMapper.Sanitize(rawDescription ?? string.Empty);
             if (string.IsNullOrWhiteSpace(description))
             {
-                return "Сбалансированный рецепт с пошаговым приготовлением.";
+                return BuildFallbackDescription(title, ingredients);
             }
 
             string lowered = description.ToLowerInvariant();
@@ -817,10 +894,48 @@ namespace AppFood.ViewModels
 
             if (promptMarkers.Any(marker => lowered.Contains(marker, StringComparison.Ordinal)))
             {
-                return "Сбалансированный рецепт с пошаговым приготовлением.";
+                return BuildFallbackDescription(title, ingredients);
             }
 
             return description;
+        }
+
+        private static string BuildFallbackDescription(string? title, IReadOnlyList<string> ingredients)
+        {
+            string safeTitle = RecipeCardMapper.Sanitize(title ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(safeTitle))
+            {
+                safeTitle = "Домашнее блюдо";
+            }
+
+            List<string> names = ingredients
+                .Select(value => RecipeCardMapper.Sanitize(value))
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value =>
+                {
+                    int delimiterIndex = value.IndexOf("—", StringComparison.Ordinal);
+                    if (delimiterIndex > 0)
+                    {
+                        return value[..delimiterIndex].Trim();
+                    }
+
+                    return value;
+                })
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(2)
+                .ToList();
+
+            if (names.Count >= 2)
+            {
+                return $"«{safeTitle}» — яркое блюдо с {names[0]} и {names[1]} с понятным пошаговым приготовлением.";
+            }
+
+            if (names.Count == 1)
+            {
+                return $"«{safeTitle}» — ароматное блюдо с акцентом на {names[0]} и удобной подачей.";
+            }
+
+            return $"«{safeTitle}» — домашнее блюдо с выразительным вкусом и аккуратной подачей.";
         }
 
         private static List<string> EnsureIngredientAmounts(List<string> ingredients)
@@ -900,7 +1015,7 @@ namespace AppFood.ViewModels
                         continue;
                     }
 
-                    step = Regex.Replace(step, @"^\s*(шаг\s*\d+[:.)-]*|\d+[).:-]\s*|[-•*]\s*)", string.Empty, RegexOptions.IgnoreCase).Trim();
+                    step = Regex.Replace(step, @"^\s*(шаг\s*\d+[:.)]*|\d+[).:]\s*|[-•*]\s*)", string.Empty, RegexOptions.IgnoreCase).Trim();
                     if (string.IsNullOrWhiteSpace(step))
                     {
                         continue;
@@ -930,7 +1045,10 @@ namespace AppFood.ViewModels
             List<string> result = new();
             foreach (string chunk in value.Split(new[] { '\n', ';', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                string[] parts = Regex.Split(chunk, @"(?=\b(?:шаг\s*)?\d+\s*[).:-]\s*)", RegexOptions.IgnoreCase);
+                string[] parts = Regex.Split(
+                    chunk,
+                    @"\s+(?=(?:шаг\s*)?\d+[).:]\s+)",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 foreach (string part in parts)
                 {
                     string candidate = RecipeCardMapper.Sanitize(part);
