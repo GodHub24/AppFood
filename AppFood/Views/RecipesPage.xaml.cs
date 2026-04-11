@@ -55,6 +55,7 @@ namespace AppFood.Views
         private string _workoutFilter = AnyWorkoutValue;
         private int _minPortionsFilter = 1;
         private string _lastLoadError = string.Empty;
+        private bool _isUiReady;
 
         public RecipesPage()
         {
@@ -75,6 +76,7 @@ namespace AppFood.Views
             UpdateFilterTimeLabel();
             UpdateFilterServingsLabel();
             UpdateExtraFilterLabels();
+            _isUiReady = true;
         }
 
         public Command<RecipeCard> OpenRecipeCommand { get; }
@@ -186,6 +188,21 @@ namespace AppFood.Views
 
         private void ApplySearchAndSort()
         {
+            if (!_isUiReady ||
+                SearchEntry is null ||
+                FilterCostSlider is null ||
+                FilterTimeSlider is null ||
+                FilterProteinSlider is null ||
+                FilterFatsSlider is null ||
+                FilterCarbsSlider is null ||
+                FilterFiberSlider is null ||
+                FilterSatietySlider is null ||
+                RecipesCollectionView is null ||
+                FeedEmptyLabel is null)
+            {
+                return;
+            }
+
             string query = SearchEntry.Text?.Trim() ?? string.Empty;
             int maxCost = (int)Math.Round(FilterCostSlider.Value);
             int maxCookingTime = (int)Math.Round(FilterTimeSlider.Value);
@@ -380,6 +397,11 @@ namespace AppFood.Views
 
         private void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
         {
+            if (!_isUiReady)
+            {
+                return;
+            }
+
             ApplySearchAndSort();
         }
 
@@ -480,30 +502,55 @@ namespace AppFood.Views
 
         private void OnFilterCostSliderChanged(object? sender, ValueChangedEventArgs e)
         {
+            if (!_isUiReady)
+            {
+                return;
+            }
+
             UpdateFilterCostLabel();
             ApplySearchAndSort();
         }
 
         private void OnFilterTimeSliderChanged(object? sender, ValueChangedEventArgs e)
         {
+            if (!_isUiReady)
+            {
+                return;
+            }
+
             UpdateFilterTimeLabel();
             ApplySearchAndSort();
         }
 
         private void OnExtraSliderChanged(object? sender, ValueChangedEventArgs e)
         {
+            if (!_isUiReady)
+            {
+                return;
+            }
+
             UpdateExtraFilterLabels();
             ApplySearchAndSort();
         }
 
         private void OnFilterWorkoutPickerChanged(object? sender, EventArgs e)
         {
+            if (!_isUiReady)
+            {
+                return;
+            }
+
             _workoutFilter = FilterWorkoutPicker.SelectedItem?.ToString() ?? AnyWorkoutValue;
             ApplySearchAndSort();
         }
 
         private void OnExtraTextFilterChanged(object? sender, TextChangedEventArgs e)
         {
+            if (!_isUiReady)
+            {
+                return;
+            }
+
             _vitaminsFilter = (FilterVitaminsEntry.Text ?? string.Empty).Trim();
             _macroElementsFilter = (FilterMacroElementsEntry.Text ?? string.Empty).Trim();
             _microElementsFilter = (FilterMicroElementsEntry.Text ?? string.Empty).Trim();
@@ -512,6 +559,11 @@ namespace AppFood.Views
 
         private void UpdateFilterCostLabel()
         {
+            if (FilterCostSlider is null || FilterCostLabel is null || FilterCostValueLabel is null)
+            {
+                return;
+            }
+
             int cost = (int)Math.Round(FilterCostSlider.Value);
             int minCost = Math.Max(1, (int)Math.Round(FilterCostSlider.Minimum));
             FilterCostLabel.Text = "Стоимость";
@@ -520,6 +572,11 @@ namespace AppFood.Views
 
         private void UpdateFilterTimeLabel()
         {
+            if (FilterTimeSlider is null || FilterTimeLabel is null || FilterTimeValueLabel is null)
+            {
+                return;
+            }
+
             int time = (int)Math.Round(FilterTimeSlider.Value);
             int minTime = Math.Max(1, (int)Math.Round(FilterTimeSlider.Minimum));
             FilterTimeLabel.Text = "Время приготовления";
@@ -528,6 +585,21 @@ namespace AppFood.Views
 
         private void UpdateExtraFilterLabels()
         {
+            if (FilterProteinSlider is null ||
+                FilterFatsSlider is null ||
+                FilterCarbsSlider is null ||
+                FilterFiberSlider is null ||
+                FilterSatietySlider is null ||
+                FilterProteinLabel is null ||
+                FilterFatsLabel is null ||
+                FilterCarbsLabel is null ||
+                FilterFiberLabel is null ||
+                FilterSatietyLabel is null ||
+                FilterSatietyValueLabel is null)
+            {
+                return;
+            }
+
             int minProteins = (int)Math.Round(FilterProteinSlider.Value);
             int maxFats = (int)Math.Round(FilterFatsSlider.Value);
             int maxCarbs = (int)Math.Round(FilterCarbsSlider.Value);
