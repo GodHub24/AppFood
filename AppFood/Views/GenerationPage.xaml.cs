@@ -463,15 +463,10 @@ namespace AppFood.Views
             string include = string.Join(", ", _includedIngredients);
             string exclude = string.Join(", ", _excludedIngredients);
 
-            string dishTypesMarker = _selectedDishTypes.Count == 0
-                ? string.Empty
-                : string.Join(", ", _selectedDishTypes);
-
             string macroMarkerInput = (MacroElementsEntry.Text ?? string.Empty).Trim();
             string promptInstruction =
                 "Объясняй каждый шаг подробно: что делаем, зачем это нужно, как понять готовность, типичные ошибки и советы по подаче.";
-            string macroMarker = string.Join(", ", new[] { macroMarkerInput, dishTypesMarker, $"Бюджет {cost} ₽" }
-                .Where(part => !string.IsNullOrWhiteSpace(part)));
+            string macroMarker = macroMarkerInput;
             string microMarker = (MicroElementsEntry.Text ?? string.Empty).Trim();
             string vitamins = (VitaminsEntry.Text ?? string.Empty).Trim();
 
